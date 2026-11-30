@@ -41,3 +41,19 @@ model TailoredCvRecord {
   @@index([updatedAt])
   @@map("TailoredCV")
 }
+
+// El seguimiento de una oferta (ADR-033): 1:1 con JobPosting, sin clave foránea, como el resto de las tablas.
+// Las columnas son las que se consultan; el agregado entero vive en `document` y el dominio lo valida al leer y al escribir (ADR-013).
+model ApplicationRecord {
+  id           String    @id
+  jobPostingId String    @unique
+  status       String
+  appliedAt    DateTime?
+  createdAt    DateTime
+  updatedAt    DateTime
+  document     Json
+
+  @@index([status])
+  @@index([updatedAt])
+  @@map("Application")
+}

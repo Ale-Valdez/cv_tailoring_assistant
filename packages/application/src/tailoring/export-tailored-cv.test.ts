@@ -92,6 +92,8 @@ function harness(initial: TailoredCv | null) {
     },
     findById: async () => current,
     findByProfileAndJob: async () => current,
+    list: async () => (current === null ? [] : [current]),
+    delete: async () => undefined,
   };
   const htmlRenderer: CvHtmlRenderer = {
     render(value) {
@@ -111,6 +113,9 @@ function harness(initial: TailoredCv | null) {
     },
     async get(key) {
       return files.get(key) ?? null;
+    },
+    async delete(key) {
+      files.delete(key);
     },
   };
   const deps = {

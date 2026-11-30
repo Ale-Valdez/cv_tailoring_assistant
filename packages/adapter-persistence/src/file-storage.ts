@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { ApplicationError, type FileStorage } from "@cv-tailor/application";
@@ -21,6 +21,10 @@ export function createFileStorage(root: string): FileStorage {
         }
         throw error;
       }
+    },
+    async delete(key: string): Promise<void> {
+      // `force` hace que un archivo que ya no está no sea un error.
+      await rm(resolveStoredPath(directory, key), { force: true });
     },
   };
 }

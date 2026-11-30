@@ -16,8 +16,10 @@ import {
 import { useEffect, useState } from "react";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { messageFromUnknown, readApiError } from "./api-error";
+import { filenameFrom, savePdf } from "./download-pdf";
 import { canPreviewLanguage } from "./export-language";
 import { analyzeLabel, matchLabel, type JobActivity } from "./job-activity";
 import { ProposalPanel } from "./proposal-panel";
@@ -29,7 +31,9 @@ const STATUS = { covered: "Cubierto", partial: "Parcial", gap: "Brecha" } as con
 type Ready = {
   phase: "ready";
   privacy: PrivacyResponse;
+  hasProfile: boolean;
   text: string;
+  sourceUrl: string;
   activity: JobActivity | null;
   error: string | null;
   job: JobPosting | null;
@@ -45,11 +49,13 @@ type Ready = {
 type Flow =
   | { phase: "loading" }
   | { phase: "error"; message: string }
-  | { phase: "needs-profile" }
-  | { phase: "needs-job" }
+  | { phase: "not-found" }
   | Ready;
 
-export function JobFlow({ view }: { view: "offer" | "review" }) {
+// `jobId` es la oferta de la postulación (ADR-033). `new` es la pantalla de Nueva
+// oferta, sin id: analiza el texto y abre la postulación.
+export function JobFlow({ jobId, view }: { jobId: string | null; view: "offer" | "review" | "new" }) {
+  const router = useRouter();
   const [attempt, setAttempt] = useState(0);
   const [flow, setFlow] = useState<Flow>({ phase: "loading" });
 
@@ -68,26 +74,17 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
         if (!active) {
           return;
         }
-        if (profile.status === 404) {
-          setFlow({ phase: "needs-profile" });
-          return;
-        }
-        if (!profile.ok) {
+        if (profile.status !== 404 && !profile.ok) {
           throw new Error(await readApiError(profile));
         }
-        const current = await fetch("/api/jobs/current", { signal: controller.signal });
-        if (!active) {
-          return;
-        }
-        if (current.status === 404) {
-          if (view === "review") {
-            setFlow({ phase: "needs-job" });
-            return;
-          }
+        const hasProfile = profile.ok;
+        if (jobId === null) {
           setFlow({
             phase: "ready",
             privacy,
+            hasProfile,
             text: "",
+            sourceUrl: "",
             activity: null,
             error: null,
             job: null,
@@ -101,12 +98,20 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
           });
           return;
         }
+        const current = await fetch(`/api/jobs/${jobId}`, { signal: controller.signal });
+        if (!active) {
+          return;
+        }
+        if (current.status === 404) {
+          setFlow({ phase: "not-found" });
+          return;
+        }
         if (!current.ok) {
           throw new Error(await readApiError(current));
         }
         const job = jobPostingSchema.parse(await current.json());
         const coverage = await loadMatch(job.id);
-        const proposal = view === "review" ? await loadProposal(job.id) : null;
+        const proposal = await loadProposal(job.id);
         const exportLanguage = proposal?.snapshot.displayLanguage ?? "es";
         const preview = await previewFor(job.id, proposal, exportLanguage);
         if (!active) {
@@ -115,7 +120,9 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
         setFlow({
           phase: "ready",
           privacy,
+          hasProfile,
           text: job.rawText,
+          sourceUrl: "",
           activity: null,
           error: null,
           job,
@@ -142,33 +149,15 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
       active = false;
       controller.abort();
     };
-  }, [attempt, view]);
+  }, [attempt, jobId]);
 
   if (flow.phase === "loading") {
     return <p className="text-neutral-500">{view === "review" ? "Cargando la revisión…" : "Cargando la oferta…"}</p>;
   }
 
-  if (flow.phase === "needs-profile") {
+  if (flow.phase === "not-found") {
     return (
-      <MissingStep
-        message={
-          view === "offer"
-            ? "Confirmá el perfil para analizar una oferta."
-            : "Confirmá el perfil para revisar los cambios."
-        }
-        href="/perfil"
-        action="Ir al perfil"
-      />
-    );
-  }
-
-  if (flow.phase === "needs-job" || (view === "review" && flow.phase === "ready" && flow.job === null)) {
-    return (
-      <MissingStep
-        message="Analizá una oferta para revisar los cambios."
-        href="/oferta"
-        action="Ir a la oferta"
-      />
+      <MissingStep message="No se encontró la postulación." href="/postulaciones" action="Ir a postulaciones" />
     );
   }
 
@@ -192,23 +181,23 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
     );
   }
   
+  if (!flow.hasProfile && view !== "offer") {
+    return (
+      <MissingStep
+        message={
+          view === "new"
+            ? "Confirmá el perfil para analizar una oferta."
+            : "Confirmá el perfil para revisar los cambios."
+        }
+        href="/perfil"
+        action="Ir al perfil"
+      />
+    );
+  }
+
   if (view === "review") {
-    if (flow.job === null) {
-      return (
-        <MissingStep
-          message="Analizá una oferta para revisar los cambios."
-          href="/oferta"
-          action="Ir a la oferta"
-        />
-      );
-    }
     return (
       <section className="flex flex-col gap-6">
-        <p className="text-sm text-neutral-600">
-          {[flow.job.title ?? "Oferta sin título", flow.job.company, flow.job.language]
-            .filter((part) => part !== null && part.length > 0)
-            .join(" · ") || "Sin empresa ni idioma"}
-        </p>
         {flow.match?.languageNotice ? (
           <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
             {flow.match.languageNotice}
@@ -248,13 +237,30 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
     );
   }
 
+  if (view === "offer") {
+    if (flow.job === null) {
+      return null;
+    }
+    return (
+      <JobReport
+        job={flow.job}
+        match={flow.match}
+        matchNotice={flow.matchNotice}
+        activity={flow.activity}
+        onRefresh={() => {
+          void refreshMatch(flow, setFlow);
+        }}
+      />
+    );
+  }
+
   return (
     <section className="flex flex-col gap-6">
       <form
         className="flex flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-5"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit(flow, setFlow);
+          void submit(flow, setFlow, (id) => router.push(`/postulaciones/${id}`));
         }}
       >
         <h2 className="text-lg font-semibold">Analizar oferta</h2>
@@ -276,6 +282,18 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
         <p className="text-xs text-neutral-500">
           {formatChars(flow.text.trim().length)} / {formatChars(flow.privacy.maxJobTextChars)}
         </p>
+        <label className="grid gap-1 text-sm">
+          <span className="font-medium">Link de la oferta (opcional)</span>
+          <input
+            type="url"
+            className="rounded-md border border-neutral-300 px-3 py-2"
+            placeholder="https://…"
+            value={flow.sourceUrl}
+            disabled={flow.activity !== null}
+            onChange={(event) => setFlow({ ...flow, sourceUrl: event.target.value, error: null })}
+          />
+          <span className="text-xs text-neutral-500">Solo se guarda para que lo tengas a mano: no se descarga.</span>
+        </label>
         {flow.error ? (
           <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
             {flow.error}
@@ -297,16 +315,6 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
           />
           Analizando la oferta…
         </p>
-      ) : flow.job ? (
-        <JobReport
-          job={flow.job}
-          match={flow.match}
-          matchNotice={flow.matchNotice}
-          activity={flow.activity}
-          onRefresh={() => {
-            void refreshMatch(flow, setFlow);
-          }}
-        />
       ) : null}
     </section>
   );
@@ -332,12 +340,6 @@ function JobReport({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{job.title ?? "Oferta sin título"}</h2>
-        <p className="text-sm text-neutral-600">
-          {[job.company, job.language].filter((part) => part !== null && part.length > 0).join(" · ") || "Sin empresa ni idioma"}
-        </p>
-      </header>
       {match?.languageNotice ? (
         <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
           {match.languageNotice}
@@ -495,7 +497,10 @@ async function refreshMatch(flow: Ready, setFlow: (flow: Flow) => void): Promise
   }
 }
 
-async function submit(flow: Ready, setFlow: (flow: Flow) => void): Promise<void> {
+// Analiza el texto y, si hay link, lo guarda en la postulación. Si el link falla, la
+// oferta ya quedó analizada: volver a enviar el mismo texto devuelve la misma fila y
+// reintenta el link (ADR-021). Al terminar, abre la postulación.
+async function submit(flow: Ready, setFlow: (flow: Flow) => void, onDone: (jobId: string) => void): Promise<void> {
   const text = flow.text.trim();
   if (text.length === 0) {
     setFlow({ ...flow, error: "Pegá el texto de la oferta." });
@@ -524,22 +529,25 @@ async function submit(flow: Ready, setFlow: (flow: Flow) => void): Promise<void>
       setFlow({ ...flow, activity: null, error: "La respuesta del análisis no es una oferta válida." });
       return;
     }
-    const coverage = await loadMatch(parsed.data.id);
-    const proposal = await loadProposal(parsed.data.id);
-    const preview = await previewFor(parsed.data.id, proposal, flow.exportLanguage);
-    setFlow({
-      ...flow,
-      text,
-      activity: null,
-      error: null,
-      job: parsed.data,
-      match: coverage.match,
-      matchNotice: coverage.notice,
-      proposal,
-      proposalError: null,
-      previewHtml: preview.previewHtml,
-      previewError: preview.previewError,
-    });
+    const sourceUrl = flow.sourceUrl.trim();
+    if (sourceUrl.length > 0) {
+      const saved = await fetch(`/api/jobs/${parsed.data.id}/application`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sourceUrl }),
+      });
+      if (!saved.ok) {
+        setFlow({
+          ...flow,
+          text,
+          activity: null,
+          error: `La oferta quedó analizada, pero no se guardó el link: ${await readApiError(saved)}`,
+        });
+        return;
+      }
+    }
+    // La actividad queda en «Analizando…» hasta que la navegación reemplaza la pantalla.
+    onDone(parsed.data.id);
   } catch (error: unknown) {
     setFlow({ ...flow, activity: null, error: messageFromUnknown(error, "No se pudo analizar la oferta.") });
   }
@@ -668,27 +676,6 @@ async function downloadExport(flow: Ready, setFlow: (flow: Flow) => void, export
   } catch (error: unknown) {
     setFlow({ ...flow, activity: null, proposalError: messageFromUnknown(error, "No se pudo descargar el PDF.") });
   }
-}
-
-function savePdf(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function filenameFrom(header: string | null): string | null {
-  if (header === null) {
-    return null;
-  }
-  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header);
-  if (encoded?.[1] !== undefined) {
-    return decodeURIComponent(encoded[1]);
-  }
-  const plain = /filename="([^"]+)"/.exec(header);
-  return plain?.[1] ?? null;
 }
 
 async function loadProposal(jobId: string): Promise<TailoredCv | null> {

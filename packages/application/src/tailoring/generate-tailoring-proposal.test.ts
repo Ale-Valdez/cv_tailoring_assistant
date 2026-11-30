@@ -179,6 +179,15 @@ function memoryJobs(initial: JobPosting | null = posting()): JobPostingRepositor
     async findLatest() {
       return rows.at(-1) ?? null;
     },
+    async list() {
+      return [...rows].reverse();
+    },
+    async delete(id: JobPostingId) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
+    },
   };
 }
 
@@ -199,6 +208,15 @@ function memoryCvs(): TailoredCvRepository & { rows: TailoredCv[] } {
     },
     async findByProfileAndJob(profileId: ProfileId, jobPostingId: JobPostingId) {
       return rows.find((row) => row.profileId === profileId && row.jobPostingId === jobPostingId) ?? null;
+    },
+    async list() {
+      return [...rows].reverse();
+    },
+    async delete(id: TailoredCvId) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
     },
   };
 }

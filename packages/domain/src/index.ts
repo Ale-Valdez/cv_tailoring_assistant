@@ -5,9 +5,38 @@ export {
   yearMonthSchema,
   type DateSpan,
 } from "./date-span.ts";
+export {
+  MAX_APPLICATION_NOTES_CHARS,
+  MAX_SENT_COVER_LETTER_CHARS,
+  applicationSchema,
+  changeApplicationStatus,
+  createApplication,
+  editApplicationDetails,
+  parseApplication,
+  type Application,
+  type ApplicationDetails,
+  type NewApplicationInput,
+  type SentWith,
+  type StatusChange,
+} from "./application/application.ts";
+export {
+  applicationCoverageSchema,
+  applicationCvStatusSchema,
+  applicationExportSchema,
+  applicationSummarySchema,
+  summarizeApplication,
+  type ApplicationCoverage,
+  type ApplicationCvStatus,
+  type ApplicationExport,
+  type ApplicationSummary,
+} from "./application/application-summary.ts";
+export { applicationStatusSchema, type ApplicationStatus } from "./application/application-status.ts";
+export { MAX_SOURCE_URL_LENGTH, parseSourceUrl, sourceUrlSchema } from "./application/source-url.ts";
 export { DomainError, domainErrorCodes, type DomainErrorCode } from "./errors.ts";
 export {
+  applicationIdSchema,
   bulletIdSchema,
+  createApplicationId,
   createBulletId,
   createEducationId,
   createExperienceId,
@@ -33,6 +62,7 @@ export {
   skillIdSchema,
   suggestionIdSchema,
   tailoredCvIdSchema,
+  type ApplicationId,
   type BulletId,
   type EducationId,
   type ExperienceId,

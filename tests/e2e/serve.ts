@@ -103,7 +103,7 @@ async function prepareDatabase(): Promise<string> {
 
   const db = new Client({ connectionString: databaseUrl });
   await db.connect();
-  await db.query('TRUNCATE TABLE "Profile", "JobPosting", "TailoredCV"');
+  await db.query('TRUNCATE TABLE "Profile", "JobPosting", "TailoredCV", "Application"');
   await db.end();
   return databaseUrl;
 }

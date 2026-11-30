@@ -52,6 +52,15 @@ function memoryStore(): TailoredCvRecordStore & {
       const row = rows.find((item) => item.profileId === profileId && item.jobPostingId === jobPostingId);
       return row === undefined ? null : { document: row.document };
     },
+    async list() {
+      return rows.map((row) => ({ document: row.document }));
+    },
+    async delete(id) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
+    },
   };
 }
 
@@ -66,6 +75,20 @@ describe("createTailoredCvRepository", () => {
     expect(await repository.findById(cv.id)).toEqual(cv);
     expect(await repository.findByProfileAndJob(cv.profileId, cv.jobPostingId)).toEqual(cv);
     expect(store.rows).toHaveLength(1);
+  });
+
+  it("lista las propuestas y borra una, también si ya no está", async () => {
+    const repository = createTailoredCvRepository(memoryStore());
+    const cv = sampleCv();
+    await repository.save(cv);
+
+    expect(await repository.list()).toEqual([cv]);
+
+    await repository.delete(cv.id);
+    await repository.delete(cv.id);
+
+    expect(await repository.findById(cv.id)).toBeNull();
+    expect(await repository.list()).toEqual([]);
   });
 
   it("rechaza un documento guardado que no es una propuesta", async () => {

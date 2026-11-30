@@ -83,6 +83,8 @@ function deps(current: TailoredCv | null, rendered: ConfirmedProfile[]) {
     save: async () => undefined,
     findById: async () => current,
     findByProfileAndJob: async () => current,
+    list: async () => (current === null ? [] : [current]),
+    delete: async () => undefined,
   };
   const htmlRenderer: CvHtmlRenderer = {
     render(value) {

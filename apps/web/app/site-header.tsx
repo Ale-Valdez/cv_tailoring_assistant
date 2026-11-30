@@ -7,9 +7,17 @@ import { ApiStatus } from "./api-status";
 
 const LINKS = [
   { href: "/perfil", label: "Perfil" },
-  { href: "/oferta", label: "Oferta" },
-  { href: "/revision", label: "Revisión" },
+  { href: "/postulaciones", label: "Postulaciones" },
+  { href: "/postulaciones/nueva", label: "Nueva oferta" },
 ] as const;
+
+// «Postulaciones» queda activa en el listado y en cada postulación, no en Nueva oferta.
+function isCurrent(pathname: string, href: string): boolean {
+  if (href === "/postulaciones") {
+    return pathname === href || (pathname.startsWith(`${href}/`) && pathname !== "/postulaciones/nueva");
+  }
+  return pathname === href;
+}
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -22,7 +30,7 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Secciones" className="flex gap-1">
           {LINKS.map((link) => {
-            const current = pathname === link.href;
+            const current = isCurrent(pathname, link.href);
             return (
               <Link
                 key={link.href}

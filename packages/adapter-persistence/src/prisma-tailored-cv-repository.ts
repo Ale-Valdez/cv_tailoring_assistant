@@ -39,5 +39,12 @@ function createPrismaTailoredCvStore(client: PrismaClient): TailoredCvRecordStor
       });
       return row === null ? null : { document: row.document };
     },
+    async list() {
+      const rows = await client.tailoredCvRecord.findMany({ orderBy: { updatedAt: "desc" } });
+      return rows.map((row) => ({ document: row.document }));
+    },
+    async delete(id) {
+      await client.tailoredCvRecord.deleteMany({ where: { id } });
+    },
   };
 }

@@ -45,6 +45,9 @@ export type MatchResultId = z.infer<typeof matchResultIdSchema>;
 export const exportIdSchema = idSchema<"ExportId">();
 export type ExportId = z.infer<typeof exportIdSchema>;
 
+export const applicationIdSchema = idSchema<"ApplicationId">();
+export type ApplicationId = z.infer<typeof applicationIdSchema>;
+
 function randomUuid(): string {
   const cryptoApi = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
   if (cryptoApi?.randomUUID === undefined) {
@@ -103,4 +106,8 @@ export function createMatchResultId(): MatchResultId {
 
 export function createExportId(): ExportId {
   return exportIdSchema.parse(randomUuid());
+}
+
+export function createApplicationId(): ApplicationId {
+  return applicationIdSchema.parse(randomUuid());
 }

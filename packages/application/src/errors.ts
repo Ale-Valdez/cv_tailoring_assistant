@@ -27,6 +27,7 @@ export const applicationErrorCodes = [
   "translation_failed",
   "invalid_translation",
   "invalid_storage_key",
+  "invalid_application",
 ] as const;
 
 export type ApplicationErrorCode = (typeof applicationErrorCodes)[number];

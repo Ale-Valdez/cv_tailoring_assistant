@@ -41,5 +41,12 @@ function createPrismaJobPostingStore(client: PrismaClient): JobPostingRecordStor
       });
       return row === null ? null : { document: row.document };
     },
+    async list() {
+      const rows = await client.jobPostingRecord.findMany({ orderBy: { updatedAt: "desc" } });
+      return rows.map((row) => ({ document: row.document }));
+    },
+    async delete(id) {
+      await client.jobPostingRecord.deleteMany({ where: { id } });
+    },
   };
 }

@@ -83,6 +83,10 @@ function jobsWith(stored: JobPosting | null): JobPostingRepository {
     async findLatest() {
       return stored;
     },
+    async list() {
+      return stored === null ? [] : [stored];
+    },
+    async delete() {},
   };
 }
 

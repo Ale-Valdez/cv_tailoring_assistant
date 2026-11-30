@@ -3,6 +3,7 @@ import {
   generateTailoringProposal,
   importProfileFromPdf,
   storeConfirmedProfile,
+  type ApplicationRepository,
   type JobPostingRepository,
   type ProfileRepository,
   type TailoredCvRepository,
@@ -40,7 +41,7 @@ describe("respuestas fijas del recorrido e2e", () => {
     });
 
     const job = await analyzeJobPosting(
-      { jobAnalyzer: createFixtureJobAnalyzer(), jobPostings: jobs },
+      { jobAnalyzer: createFixtureJobAnalyzer(), jobPostings: jobs, applications: memoryApplications() },
       "Buscamos experiencia con TypeScript.",
     );
     const proposal = await generateTailoringProposal(
@@ -87,6 +88,15 @@ function memoryJobs(): JobPostingRepository {
     async findLatest() {
       return rows.at(-1) ?? null;
     },
+    async list() {
+      return [...rows].reverse();
+    },
+    async delete(id) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
+    },
   };
 }
 
@@ -106,6 +116,44 @@ function memoryCvs(): TailoredCvRepository {
     },
     async findByProfileAndJob(profileId, jobPostingId) {
       return rows.find((row) => row.profileId === profileId && row.jobPostingId === jobPostingId) ?? null;
+    },
+    async list() {
+      return [...rows].reverse();
+    },
+    async delete(id) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
+    },
+  };
+}
+
+function memoryApplications(): ApplicationRepository {
+  const rows: Parameters<ApplicationRepository["save"]>[0][] = [];
+  return {
+    async save(application) {
+      const index = rows.findIndex((row) => row.id === application.id);
+      if (index === -1) {
+        rows.push(application);
+        return;
+      }
+      rows[index] = application;
+    },
+    async findById(id) {
+      return rows.find((row) => row.id === id) ?? null;
+    },
+    async findByJobPostingId(jobPostingId) {
+      return rows.find((row) => row.jobPostingId === jobPostingId) ?? null;
+    },
+    async list() {
+      return [...rows];
+    },
+    async delete(id) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
     },
   };
 }

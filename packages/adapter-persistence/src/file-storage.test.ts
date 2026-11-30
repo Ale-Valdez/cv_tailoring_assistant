@@ -19,6 +19,19 @@ describe("createFileStorage", () => {
     expect(await storage.get("exports/cv/2.pdf")).toBeNull();
   });
 
+  it("borra un archivo y no falla si ya no está", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "cv-files-"));
+    const storage = createFileStorage(root);
+    await storage.put("exports/cv/1.pdf", Uint8Array.from([1]));
+    await storage.put("exports/cv/2.pdf", Uint8Array.from([2]));
+
+    await storage.delete("exports/cv/1.pdf");
+    await storage.delete("exports/cv/1.pdf");
+
+    expect(await storage.get("exports/cv/1.pdf")).toBeNull();
+    expect(await storage.get("exports/cv/2.pdf")).toEqual(Uint8Array.from([2]));
+  });
+
   it("rechaza una clave que sale del directorio", async () => {
     const storage = createFileStorage(await mkdtemp(path.join(tmpdir(), "cv-files-")));
 
@@ -26,5 +39,6 @@ describe("createFileStorage", () => {
       code: "invalid_storage_key",
     });
     await expect(storage.get("/etc/passwd")).rejects.toMatchObject({ code: "invalid_storage_key" });
+    await expect(storage.delete("../secreto.pdf")).rejects.toMatchObject({ code: "invalid_storage_key" });
   });
 });

@@ -15,6 +15,19 @@ export {
   type AnalyzeJobPostingDeps,
 } from "./analyze-job/analyze-job-posting.ts";
 export { loadJobPosting, loadLatestJobPosting, matchJobPosting } from "./analyze-job/match-job-posting.ts";
+export {
+  ensureApplication,
+  type EnsureApplicationDeps,
+} from "./applications/ensure-application.ts";
+export { deleteApplication, type DeleteApplicationDeps } from "./applications/delete-application.ts";
+export { listApplications, type ListApplicationsDeps } from "./applications/list-applications.ts";
+export { loadApplication, type LoadApplicationDeps } from "./applications/load-application.ts";
+export {
+  updateApplication,
+  type UpdateApplicationDeps,
+  type UpdateApplicationInput,
+} from "./applications/update-application.ts";
+export type { ApplicationRepository } from "./ports/application-repository.ts";
 export type { CvHtmlRenderer } from "./ports/cv-html-renderer.ts";
 export type { CvTranslator, CvTranslationDraft } from "./ports/cv-translator.ts";
 export type { FileStorage } from "./ports/file-storage.ts";

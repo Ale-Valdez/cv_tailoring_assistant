@@ -4,15 +4,19 @@ import { createPdfGenerator } from "@cv-tailor/adapter-pdf-renderer";
 import { createUnpdfTextReader } from "@cv-tailor/adapter-pdf-reader";
 import {
   createFileStorage,
+  createPrismaApplicationRepository,
   createPrismaJobPostingRepository,
   createPrismaProfileRepository,
   createPrismaTailoredCvRepository,
 } from "@cv-tailor/adapter-persistence";
 import {
   analyzeJobPosting,
+  deleteApplication,
   exportTailoredCv,
   generateTailoringProposal,
   importProfileFromPdf,
+  listApplications,
+  loadApplication,
   loadConfirmedProfile,
   loadJobPosting,
   loadLatestJobPosting,
@@ -24,7 +28,9 @@ import {
   reviewTranslation,
   storeConfirmedProfile,
   translateTailoredCv,
+  updateApplication,
   type ReviewDecision,
+  type UpdateApplicationInput,
   type TranslationReview,
 } from "@cv-tailor/application";
 
@@ -39,6 +45,7 @@ import {
 export function compose(input: RuntimeConfig) {
   const profiles = createPrismaProfileRepository();
   const jobs = createPrismaJobPostingRepository();
+  const applications = createPrismaApplicationRepository();
   const importDeps = {
     pdfTextReader: createUnpdfTextReader(),
     profileExtractor: input.fixtures ? createFixtureProfileExtractor() : createProfileExtractor(input.model),
@@ -46,6 +53,7 @@ export function compose(input: RuntimeConfig) {
   const analyzeDeps = {
     jobAnalyzer: input.fixtures ? createFixtureJobAnalyzer() : createJobAnalyzer(input.model),
     jobPostings: jobs,
+    applications,
   };
   const tailoredCvs = createPrismaTailoredCvRepository();
   const exportDeps = {
@@ -55,6 +63,7 @@ export function compose(input: RuntimeConfig) {
     pdfGenerator: createPdfGenerator({ baseUrl: input.rendererUrl }),
     files: createFileStorage(input.filesDir),
   };
+  const applicationDeps = { applications, jobPostings: jobs, tailoredCvs };
   const proposalDeps = {
     profiles,
     jobPostings: jobs,
@@ -69,6 +78,12 @@ export function compose(input: RuntimeConfig) {
     analyzeJobPosting: (text: string) => analyzeJobPosting(analyzeDeps, text),
     loadLatestJobPosting: () => loadLatestJobPosting(jobs),
     loadJobPosting: (id: string) => loadJobPosting(jobs, id),
+    listApplications: () => listApplications(applicationDeps),
+    loadApplication: (jobPostingId: string) => loadApplication(applicationDeps, jobPostingId),
+    updateApplication: (jobPostingId: string, input: UpdateApplicationInput) =>
+      updateApplication(applicationDeps, jobPostingId, input),
+    deleteApplication: (jobPostingId: string) =>
+      deleteApplication({ ...applicationDeps, files: exportDeps.files }, jobPostingId),
     matchJobPosting: (id: string) => matchJobPosting({ profiles, jobPostings: jobs }, id),
     generateTailoringProposal: (id: string) => generateTailoringProposal(proposalDeps, id),
     loadTailoringProposal: (id: string) => loadTailoringProposal(proposalDeps, id),

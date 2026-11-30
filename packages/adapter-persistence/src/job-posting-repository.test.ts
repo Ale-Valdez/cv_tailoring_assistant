@@ -53,6 +53,15 @@ function memoryStore(): JobPostingRecordStore & {
       }
       return latest === null ? null : { document: latest.document };
     },
+    async list() {
+      return [...rows].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).map((row) => ({ document: row.document }));
+    },
+    async delete(id) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
+    },
   };
 }
 
@@ -67,6 +76,21 @@ describe("createJobPostingRepository", () => {
     expect(await jobs.findByContentHash(later.contentHash)).toEqual(later);
     expect(await jobs.findLatest()).toEqual(later);
     expect(store.rows).toHaveLength(2);
+  });
+
+  it("lista todas las ofertas y borra una sin tocar las demás", async () => {
+    const store = memoryStore();
+    const jobs = createJobPostingRepository(store);
+    await jobs.save(posting);
+    await jobs.save(later);
+
+    expect(await jobs.list()).toHaveLength(2);
+
+    await jobs.delete(posting.id);
+    await jobs.delete(posting.id);
+
+    expect(await jobs.findById(posting.id)).toBeNull();
+    expect(await jobs.list()).toEqual([later]);
   });
 
   it("rechaza un documento que el dominio no puede leer", async () => {

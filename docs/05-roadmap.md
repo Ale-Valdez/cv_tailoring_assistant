@@ -18,6 +18,17 @@ Estado: Fase 5 hecha. La Fase 0 dejó el monorepo, Compose (`web`, `api`, `rende
   - Sección 3 (hecha): [06-uso.md](06-uso.md) recorre el arranque (`.env`, `pnpm compose`, `pnpm db:migrate`) y el uso hasta descargar el PDF.
   - Sección 4 (hecha): `pnpm test:e2e` recorre la pantalla. `@playwright/test` queda en `tests/` y el paquete `playwright` sigue solo en `renderer` (ADR-016). `E2E_FIXTURES=true` reemplaza extractor, analizador y proponedor por respuestas fijas: la corrida no usa `OPENAI_API_KEY`. La base es `cv_tailor_e2e`. El PDF de la prueba lo responde el arnés. `pnpm check` y el CI no la ejecutan.
 
-El trabajo posterior a esta Fase 5 está en [07-plan-auditoria-matching.md](07-plan-auditoria-matching.md). No forma parte de las fases de este roadmap.
+- **Fase 6 - Postulaciones y seguimiento** (hecha, a la espera de la prueba manual de la sección 4; ADR-033), en cuatro secciones:
+  - Sección 1 (hecha): dominio y persistencia. `Application`, estados, historial, validación del link, `ApplicationRepository`, `list()` y `delete` en los repositorios, `FileStorage.delete`, tabla `Application` y creación al analizar. Hace falta `pnpm db:migrate`.
+  - Sección 2 (hecha y aprobada): casos de uso y API. `listApplications`, `loadApplication`, `updateApplication`, `deleteApplication`; `GET /applications`, `GET` y `PATCH /jobs/:id/application`, `DELETE /jobs/:id`.
+  - Sección 3 (hecha y aprobada): pantalla. `/postulaciones` (listado), `/postulaciones/nueva` (Nueva oferta) y `/postulaciones/[id]` (pestañas Oferta y Revisión, con el seguimiento), `JobFlow` por id, encabezado nuevo (Perfil, Postulaciones, Nueva oferta) y redirección de `/oferta` y `/revision` a la última.
+  - Sección 4 (hecha, esperando prueba manual): `pnpm test:e2e` recorre el flujo nuevo (Nueva oferta con link, postulación con sus pestañas, seguimiento, listado con filtros y descarga, redirecciones y eliminar) y [06-uso.md](06-uso.md) explica Postulaciones. La prueba no se pudo correr en el entorno de desarrollo del asistente (sin Postgres ni Chromium): hay que correrla en el host.
+- **Fase 7 - Carta de presentación** (decidida, sin implementar, ADR-034), en cuatro secciones:
+  - Sección 1: dominio. `CoverLetter`, regla de largo, guard de carta y `TailoredCv.coverLetter`.
+  - Sección 2: puerto `CoverLetterWriter`, `generateCoverLetterGraph` con reintentos por guard y por largo, y fixture.
+  - Sección 3: casos de uso y endpoints. `generateCoverLetter` y `reviewCoverLetter`.
+  - Sección 4: pestaña Carta con contador, revisión, copiar y `.txt`, y documentación. El PDF de la carta queda fuera.
+
+El trabajo posterior a la Fase 5, salvo las fases 6 y 7, está en [07-plan-auditoria-matching.md](07-plan-auditoria-matching.md). No forma parte de las fases de este roadmap.
 
 La Fase 0 no dejó decisiones abiertas. Ya resueltas: D11 (OpenAI), D12 (política anti-invención, ADR-018), D13 (edición y vista previa, ADR-023), D14 (idioma, ADR-022), D15 (entrada del PDF, ADR-020), D16 (privacidad, ADR-019), D17 (plantilla, ADR-026), D18 (entrada de la oferta, ADR-021), D19 (Playwright, ADR-024), D20 (pnpm), D21 (Postgres), D22 (renderer separado), D23 (revisión humana), D24 (verificación de límites) y D25 (proxy con `rewrites`). Exportar con sugerencias pendientes quedó cerrado en ADR-025.

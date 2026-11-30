@@ -4,6 +4,7 @@ import { MAX_JOB_TEXT_CHARS, MAX_PDF_BYTES } from "@cv-tailor/application";
 import { healthResponseSchema, privacyResponseSchema } from "@cv-tailor/contracts";
 
 import type { AppServices } from "../compose.ts";
+import { deleteJob, listAllApplications, loadJobApplication, updateJobApplication } from "./applications.ts";
 import { writeHttpError } from "./http-error.ts";
 import { analyzeJob, loadCurrentJob, loadJob, matchJob } from "./jobs.ts";
 import { confirmProfile, importProfile, loadProfile } from "./profiles.ts";
@@ -48,6 +49,9 @@ export function createServer(services: AppServices): Express {
 
   app.post("/jobs/analyze", express.json({ limit: "1mb" }), analyzeJob(services));
   app.get("/jobs/current", loadCurrentJob(services));
+  app.get("/applications", listAllApplications(services));
+  app.get("/jobs/:id/application", loadJobApplication(services));
+  app.patch("/jobs/:id/application", express.json({ limit: "1mb" }), updateJobApplication(services));
   app.get("/jobs/:id/match", matchJob(services));
   app.post("/jobs/:id/proposals", generateProposal(services));
   app.get("/jobs/:id/proposal/preview", previewProposal(services));
@@ -61,6 +65,7 @@ export function createServer(services: AppServices): Express {
   app.get("/jobs/:id/proposal/exports/:exportId", downloadProposalExport(services));
   app.get("/jobs/:id/proposal", loadProposal(services));
   app.get("/jobs/:id", loadJob(services));
+  app.delete("/jobs/:id", deleteJob(services));
   app.post(
     "/proposals/:id/suggestions/:suggestionId/review",
     express.json({ limit: "1mb" }),

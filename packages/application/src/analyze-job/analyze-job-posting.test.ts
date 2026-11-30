@@ -1,7 +1,8 @@
-import type { JobPosting, JobPostingId } from "@cv-tailor/domain";
+import type { Application, ApplicationId, JobPosting, JobPostingId } from "@cv-tailor/domain";
 import { describe, expect, it } from "vitest";
 
 import { ApplicationError } from "../errors.ts";
+import type { ApplicationRepository } from "../ports/application-repository.ts";
 import type { ExtractedJobContent, JobAnalyzer } from "../ports/job-analyzer.ts";
 import type { JobPostingRepository } from "../ports/job-posting-repository.ts";
 import { analyzeJobPosting, MAX_JOB_TEXT_CHARS } from "./analyze-job-posting.ts";
@@ -37,6 +38,45 @@ function memoryJobs(): JobPostingRepository & { rows: JobPosting[] } {
     },
     async findLatest() {
       return rows.at(-1) ?? null;
+    },
+    async list() {
+      return [...rows].reverse();
+    },
+    async delete(id: JobPostingId) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
+    },
+  };
+}
+
+function memoryApplications(): ApplicationRepository & { rows: Application[] } {
+  const rows: Application[] = [];
+  return {
+    rows,
+    async save(application) {
+      const index = rows.findIndex((row) => row.id === application.id);
+      if (index === -1) {
+        rows.push(application);
+        return;
+      }
+      rows[index] = application;
+    },
+    async findById(id: ApplicationId) {
+      return rows.find((row) => row.id === id) ?? null;
+    },
+    async findByJobPostingId(jobPostingId: JobPostingId) {
+      return rows.find((row) => row.jobPostingId === jobPostingId) ?? null;
+    },
+    async list() {
+      return [...rows];
+    },
+    async delete(id: ApplicationId) {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index !== -1) {
+        rows.splice(index, 1);
+      }
     },
   };
 }
@@ -77,8 +117,8 @@ describe("analyzeJobPosting", () => {
     const jobAnalyzer = analyzerReturning(extractedJob());
     const jobPostings = memoryJobs();
 
-    const first = await analyzeJobPosting({ jobAnalyzer, jobPostings }, "  Buscamos a alguien con Postgres.  ");
-    const second = await analyzeJobPosting({ jobAnalyzer, jobPostings }, "Buscamos a alguien con Postgres.");
+    const first = await analyzeJobPosting({ jobAnalyzer, jobPostings, applications: memoryApplications() }, "  Buscamos a alguien con Postgres.  ");
+    const second = await analyzeJobPosting({ jobAnalyzer, jobPostings, applications: memoryApplications() }, "Buscamos a alguien con Postgres.");
 
     expect(jobAnalyzer.calls).toEqual(["Buscamos a alguien con Postgres."]);
     expect(second).toBe(first);
@@ -93,12 +133,65 @@ describe("analyzeJobPosting", () => {
     expect(first.contentHash).toHaveLength(64);
   });
 
+  // Fase 6.1 (ADR-033): toda oferta analizada tiene su postulación, en `saved`.
+  it("crea la postulación guardada al analizar, una sola, y no la reemplaza si el texto se repite", async () => {
+    const jobAnalyzer = analyzerReturning(extractedJob());
+    const jobPostings = memoryJobs();
+    const applications = memoryApplications();
+    const now = () => "2026-11-30T10:00:00.000Z";
+    const deps = { jobAnalyzer, jobPostings, applications, now };
+
+    const posting = await analyzeJobPosting(deps, "Buscamos a alguien con Postgres.");
+    const stored = applications.rows[0];
+    await analyzeJobPosting({ ...deps, now: () => "2026-12-05T10:00:00.000Z" }, "Buscamos a alguien con Postgres.");
+
+    expect(applications.rows).toHaveLength(1);
+    expect(applications.rows[0]).toBe(stored);
+    expect(stored).toMatchObject({
+      jobPostingId: posting.id,
+      status: "saved",
+      statusHistory: [{ status: "saved", changedAt: "2026-11-30T10:00:00.000Z" }],
+      sourceUrl: null,
+      notes: null,
+      appliedAt: null,
+      sentWith: null,
+    });
+  });
+
+  it("le da su postulación a una oferta que ya existía sin una", async () => {
+    const jobAnalyzer = analyzerReturning(extractedJob());
+    const jobPostings = memoryJobs();
+    const first = await analyzeJobPosting(
+      { jobAnalyzer, jobPostings, applications: memoryApplications() },
+      "Buscamos a alguien con Postgres.",
+    );
+    const applications = memoryApplications();
+
+    await analyzeJobPosting({ jobAnalyzer, jobPostings, applications }, "Buscamos a alguien con Postgres.");
+
+    expect(jobAnalyzer.calls).toHaveLength(1);
+    expect(applications.rows).toHaveLength(1);
+    expect(applications.rows[0]).toMatchObject({ jobPostingId: first.id, status: "saved" });
+  });
+
+  it("no crea una postulación si el borrador de la oferta es inválido", async () => {
+    const jobAnalyzer = analyzerReturning({
+      ...extractedJob(),
+      keywords: [{ canonical: "TypeScript", aliases: [], frequency: -1, origin: "requisitos" }],
+    });
+    const applications = memoryApplications();
+
+    await applicationFailure(() => analyzeJobPosting({ jobAnalyzer, jobPostings: memoryJobs(), applications }, "Oferta"));
+
+    expect(applications.rows).toHaveLength(0);
+  });
+
   it("rechaza una oferta vacía o demasiado larga sin llamar al modelo", async () => {
     const jobAnalyzer = analyzerReturning(extractedJob());
     const jobPostings = memoryJobs();
-    const empty = await applicationFailure(() => analyzeJobPosting({ jobAnalyzer, jobPostings }, "   "));
+    const empty = await applicationFailure(() => analyzeJobPosting({ jobAnalyzer, jobPostings, applications: memoryApplications() }, "   "));
     const tooLong = await applicationFailure(() =>
-      analyzeJobPosting({ jobAnalyzer, jobPostings }, "a".repeat(MAX_JOB_TEXT_CHARS + 1)),
+      analyzeJobPosting({ jobAnalyzer, jobPostings, applications: memoryApplications() }, "a".repeat(MAX_JOB_TEXT_CHARS + 1)),
     );
 
     expect(empty).toMatchObject({ code: "empty_job_text" });
@@ -129,7 +222,7 @@ describe("analyzeJobPosting", () => {
     });
     const jobPostings = memoryJobs();
 
-    const posting = await analyzeJobPosting({ jobAnalyzer, jobPostings }, "Buscamos a alguien con Postgres.");
+    const posting = await analyzeJobPosting({ jobAnalyzer, jobPostings, applications: memoryApplications() }, "Buscamos a alguien con Postgres.");
 
     expect(posting.requirements[0]?.keywordIds).toEqual([posting.keywords[0]?.id]);
   });
@@ -139,7 +232,7 @@ describe("analyzeJobPosting", () => {
       ...extractedJob(),
       keywords: [{ canonical: "TypeScript", aliases: [], frequency: -1, origin: "requisitos" }],
     });
-    const error = await applicationFailure(() => analyzeJobPosting({ jobAnalyzer, jobPostings: memoryJobs() }, "Oferta"));
+    const error = await applicationFailure(() => analyzeJobPosting({ jobAnalyzer, jobPostings: memoryJobs(), applications: memoryApplications() }, "Oferta"));
 
     expect(error.code).toBe("invalid_job");
     expect(error.message).toContain("frecuencia");

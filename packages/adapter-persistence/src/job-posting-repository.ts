@@ -6,6 +6,8 @@ export interface JobPostingRecordStore {
   findById(id: string): Promise<{ document: unknown } | null>;
   findByContentHash(contentHash: string): Promise<{ document: unknown } | null>;
   findLatest(): Promise<{ document: unknown } | null>;
+  list(): Promise<Array<{ document: unknown }>>;
+  delete(id: string): Promise<void>;
 }
 
 export function createJobPostingRepository(store: JobPostingRecordStore): JobPostingRepository {
@@ -29,6 +31,13 @@ export function createJobPostingRepository(store: JobPostingRecordStore): JobPos
     async findLatest() {
       const row = await store.findLatest();
       return row === null ? null : readJobPosting(row.document);
+    },
+    async list() {
+      const rows = await store.list();
+      return rows.map((row) => readJobPosting(row.document));
+    },
+    async delete(id: JobPostingId) {
+      await store.delete(id);
     },
   };
 }

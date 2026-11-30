@@ -18,6 +18,8 @@ export interface TailoredCvRecordStore {
   }): Promise<void>;
   findById(id: string): Promise<{ document: unknown } | null>;
   findByProfileAndJob(profileId: string, jobPostingId: string): Promise<{ document: unknown } | null>;
+  list(): Promise<Array<{ document: unknown }>>;
+  delete(id: string): Promise<void>;
 }
 
 export function createTailoredCvRepository(store: TailoredCvRecordStore): TailoredCvRepository {
@@ -38,6 +40,13 @@ export function createTailoredCvRepository(store: TailoredCvRecordStore): Tailor
     async findByProfileAndJob(profileId: ProfileId, jobPostingId: JobPostingId) {
       const row = await store.findByProfileAndJob(profileId, jobPostingId);
       return row === null ? null : readTailoredCv(row.document);
+    },
+    async list() {
+      const rows = await store.list();
+      return rows.map((row) => readTailoredCv(row.document));
+    },
+    async delete(id: TailoredCvId) {
+      await store.delete(id);
     },
   };
 }

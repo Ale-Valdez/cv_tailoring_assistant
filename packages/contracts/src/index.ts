@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { applicationStatusSchema } from "@cv-tailor/domain";
+
 export const healthResponseSchema = z.object({
   status: z.literal("ok"),
 });
@@ -53,9 +55,29 @@ export const reviewTranslationRequestSchema = z.discriminatedUnion("decision", [
 
 export type ReviewTranslationRequest = z.infer<typeof reviewTranslationRequestSchema>;
 
+// PATCH /jobs/:id/application (ADR-033). Un campo ausente no cambia; `null` o vacío lo borra.
+// `appliedAt` es una fecha ISO o `AAAA-MM-DD`. `sentWith` es la versión de PDF que se envió.
+export const updateApplicationRequestSchema = z.strictObject({
+  status: applicationStatusSchema.optional(),
+  sourceUrl: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  appliedAt: z.string().nullable().optional(),
+  sentWith: z.strictObject({ exportId: z.string() }).nullable().optional(),
+});
+
+export type UpdateApplicationRequest = z.infer<typeof updateApplicationRequestSchema>;
+
 export { profileSchema, type ConfirmedProfile, type Profile, type ProfileStatus } from "@cv-tailor/domain";
 
 export type {
+  Application,
+  ApplicationCoverage,
+  ApplicationCvStatus,
+  ApplicationExport,
+  ApplicationStatus,
+  ApplicationSummary,
+  SentWith,
+  StatusChange,
   Bullet,
   CitedBullet,
   Contact,
@@ -85,7 +107,17 @@ export type {
   SkillSource,
 } from "@cv-tailor/domain";
 
-export { jobMatchReportSchema, jobPostingSchema, tailoredCvSchema } from "@cv-tailor/domain";
+export {
+  applicationCoverageSchema,
+  applicationCvStatusSchema,
+  applicationExportSchema,
+  applicationSchema,
+  applicationStatusSchema,
+  applicationSummarySchema,
+  jobMatchReportSchema,
+  jobPostingSchema,
+  tailoredCvSchema,
+} from "@cv-tailor/domain";
 export {
   profileForRender,
   profileInLanguage,

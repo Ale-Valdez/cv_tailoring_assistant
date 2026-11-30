@@ -12,6 +12,8 @@ import {
 
 import { ApplicationError } from "../errors.ts";
 import type { ExtractedJobContent, ExtractedRequirement, JobAnalyzer } from "../ports/job-analyzer.ts";
+import { ensureApplication } from "../applications/ensure-application.ts";
+import type { ApplicationRepository } from "../ports/application-repository.ts";
 import type { JobPostingRepository } from "../ports/job-posting-repository.ts";
 
 export const MAX_JOB_TEXT_CHARS = 50_000;
@@ -19,6 +21,8 @@ export const MAX_JOB_TEXT_CHARS = 50_000;
 export interface AnalyzeJobPostingDeps {
   jobAnalyzer: JobAnalyzer;
   jobPostings: JobPostingRepository;
+  applications: ApplicationRepository;
+  now?: () => string;
 }
 
 export async function analyzeJobPosting(deps: AnalyzeJobPostingDeps, rawText: string): Promise<JobPosting> {
@@ -36,6 +40,8 @@ export async function analyzeJobPosting(deps: AnalyzeJobPostingDeps, rawText: st
   const contentHash = await hashJobText(text);
   const existing = await deps.jobPostings.findByContentHash(contentHash);
   if (existing !== null) {
+    // Una oferta anterior a las postulaciones (ADR-033) recibe la suya acá.
+    await ensureApplication(deps, existing.id);
     return existing;
   }
 
@@ -43,6 +49,7 @@ export async function analyzeJobPosting(deps: AnalyzeJobPostingDeps, rawText: st
   try {
     const posting = postingFromExtraction(text, contentHash, extracted);
     await deps.jobPostings.save(posting);
+    await ensureApplication(deps, posting.id);
     return posting;
   } catch (error) {
     if (error instanceof DomainError) {
