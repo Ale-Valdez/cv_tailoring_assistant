@@ -81,7 +81,8 @@ describe("createCvHtmlRenderer", () => {
     expect(html).toContain("+54 11 0000 0000");
     expect(html).toContain("Buenos Aires");
     expect(html).toContain('href="https://example.com"');
-    expect(html).toContain(">Web</a>");
+    expect(html).toContain(">example.com</a>");
+    expect(html).not.toContain(">Web</a>");
     expect(html).toContain("<h2>Perfil profesional</h2>");
     expect(html).toContain("Desarrolla servicios con TypeScript.");
     expect(html).toContain("<h3>Desarrolladora | Analytical Engines</h3>");
@@ -177,9 +178,62 @@ describe("createCvHtmlRenderer", () => {
     );
 
     expect(html).toContain("Enero 2020 – Actualidad · La Plata");
+    expect(html).not.toContain("Tiempo completo");
     expect(html).toContain('href="https://avilab.dev"');
     expect(html).toContain(">avilab.dev</a>");
     expect(html).toContain("Turnos por WhatsApp.");
+  });
+
+  it("imprime la condición de contratación junto a la fecha, en el idioma del CV", () => {
+    const html = renderer.render(
+      profile({
+        experiences: [experience({ engagement: "full_time", location: "La Plata" })],
+      }),
+    );
+    const english = renderer.render(
+      profile({
+        displayLanguage: "en",
+        experiences: [experience({ engagement: "internship" })],
+      }),
+    );
+
+    expect(html).toContain("Enero 2020 – Actualidad · Tiempo completo · La Plata");
+    expect(english).toContain("January 2020 – Present · Internship");
+    expect(english).not.toContain("Pasantía");
+  });
+
+  it("imprime experiencia y formación de la más reciente a la más vieja", () => {
+    const html = renderer.render(
+      profile({
+        experiences: [
+          experience({
+            id: "22222222-2222-4222-8222-222222222221",
+            role: "Puesto viejo",
+            organization: "Antigua",
+            span: { start: "2010-01", end: "2012-01", ongoing: false },
+            bullets: [{ id: "33333333-3333-4333-8333-333333333331", text: "Trabajo viejo." }],
+          }),
+          experience({ role: "Puesto actual", organization: "Nueva" }),
+        ],
+        education: [
+          {
+            id: "77777777-7777-4777-8777-777777777771",
+            institution: "Instituto viejo",
+            title: "Tecnicatura",
+            span: { start: "2008-03", end: "2010-12", ongoing: false },
+          },
+          {
+            id: ids.education,
+            institution: "Universidad de Ejemplo",
+            title: "Ingeniería",
+            span: { start: "2014-03", end: "2019-12", ongoing: false },
+          },
+        ],
+      }),
+    );
+
+    expect(html.indexOf("Puesto actual")).toBeLessThan(html.indexOf("Puesto viejo"));
+    expect(html.indexOf("<h3>Ingeniería</h3>")).toBeLessThan(html.indexOf("<h3>Tecnicatura</h3>"));
   });
 
   it("conserva el orden de las habilidades", () => {
@@ -228,7 +282,7 @@ describe("createCvHtmlRenderer", () => {
     expect(html).not.toContain("Experiencia profesional");
   });
 
-  it("pone un icono junto al teléfono, el email, la ubicación y los enlaces", () => {
+  it("pone el contacto en una sola línea de texto, sin iconos ni columnas", () => {
     const html = renderer.render(
       profile({
         contact: {
@@ -238,28 +292,18 @@ describe("createCvHtmlRenderer", () => {
           location: "Buenos Aires",
           links: [
             { label: "LinkedIn", url: "https://www.linkedin.com/in/ada" },
-            { label: "Instagram", url: "https://instagram.com/ada" },
-            { label: "WhatsApp", url: "https://wa.me/5491100000000" },
             { label: "GitHub", url: "https://github.com/ada" },
-            { label: "Web", url: "https://example.com" },
           ],
           photo: null,
         },
       }),
     );
 
-    expect(html).toContain('data-icon="phone"');
-    expect(html).toContain('data-icon="email"');
-    expect(html).toContain('data-icon="location"');
-    expect(html).toContain('data-icon="linkedin"');
-    expect(html).toContain('data-icon="instagram"');
-    expect(html).toContain('data-icon="whatsapp"');
-    expect(html).toContain('data-icon="github"');
-    expect(html).toContain('data-icon="link"');
-    expect(html).toContain("+54 11 0000 0000");
-    expect(html).toContain("ada@example.com");
-    expect(html).toContain("linkedin.com/in/ada");
-    expect(html).toContain(">Web</a>");
+    expect(html).toContain(
+      '<p class="contact">+54 11 0000 0000 · <a href="mailto:ada@example.com">ada@example.com</a> · <a href="https://www.linkedin.com/in/ada">www.linkedin.com/in/ada</a> · <a href="https://github.com/ada">github.com/ada</a> · Buenos Aires</p>',
+    );
+    expect(html).not.toContain("<svg");
+    expect(html).not.toContain("grid-template-columns");
   });
 
   it("muestra la foto circular y no reserva hueco si no hay", () => {

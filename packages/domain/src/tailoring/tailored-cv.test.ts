@@ -72,6 +72,8 @@ describe("parseTailoredCv", () => {
     expect(cv.snapshot.status).toBe("confirmed");
     expect(cv.suggestions).toHaveLength(1);
     expect(cv.exports[0]?.version).toBe(1);
+    expect(cv.exports[0]?.language).toBe("es");
+    expect(cv.translations).toEqual([]);
   });
 
   it("rechaza un perfil que todavía no está confirmado", () => {

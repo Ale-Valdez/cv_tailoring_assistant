@@ -72,6 +72,7 @@ export async function generateTailoringProposal(
       snapshot: profile,
       suggestions,
       matchResults: report.matchResults,
+      translations: [],
       exports: existing?.exports ?? [],
     });
     await deps.tailoredCvs.save(cv);

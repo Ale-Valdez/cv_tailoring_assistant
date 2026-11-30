@@ -22,6 +22,10 @@ export const applicationErrorCodes = [
   "pdf_failed",
   "export_not_ready",
   "export_not_found",
+  "translation_not_found",
+  "translation_not_needed",
+  "translation_failed",
+  "invalid_translation",
   "invalid_storage_key",
 ] as const;
 

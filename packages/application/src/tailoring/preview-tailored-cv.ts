@@ -1,4 +1,4 @@
-import { DomainError, profileForRender } from "@cv-tailor/domain";
+import { DomainError, profileForRender, profileInLanguage, type CvLanguage } from "@cv-tailor/domain";
 
 import { ApplicationError } from "../errors.ts";
 import type { CvHtmlRenderer } from "../ports/cv-html-renderer.ts";
@@ -10,16 +10,23 @@ export interface PreviewTailoredCvDeps extends Pick<GenerateTailoringProposalDep
   htmlRenderer: CvHtmlRenderer;
 }
 
-export async function previewTailoredCv(deps: PreviewTailoredCvDeps, jobPostingId: string): Promise<string> {
+export async function previewTailoredCv(
+  deps: PreviewTailoredCvDeps,
+  jobPostingId: string,
+  language?: CvLanguage,
+): Promise<string> {
   const cv = await loadTailoringProposal(deps, jobPostingId);
   if (cv === null) {
     throw new ApplicationError("proposal_not_found", PROPOSAL_NOT_FOUND);
   }
   try {
-    return deps.htmlRenderer.render(profileForRender(cv));
+    const rendered = profileForRender(cv);
+    const printable = language === undefined ? rendered : profileInLanguage(rendered, language, cv.translations);
+    return deps.htmlRenderer.render(printable);
   } catch (error) {
     if (error instanceof DomainError) {
-      throw new ApplicationError("invalid_tailored_cv", error.message, error);
+      const code = error.code === "invalid_input" ? "export_not_ready" : "invalid_tailored_cv";
+      throw new ApplicationError(code, error.message, error);
     }
     throw error;
   }

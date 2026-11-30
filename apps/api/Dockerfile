@@ -1,5 +1,11 @@
 FROM node:24.19.0-bookworm-slim
 
+# bookworm-slim no trae OpenSSL. Sin él, Prisma asume 1.1 y no carga el motor
+# debian-openssl-3.0.x que genera el host (y esta imagen, una vez instalado).
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
+
 RUN corepack enable && corepack prepare pnpm@12.18.0 --activate
 
 WORKDIR /app

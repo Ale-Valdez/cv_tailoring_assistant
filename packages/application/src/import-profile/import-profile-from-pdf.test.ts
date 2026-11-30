@@ -85,6 +85,7 @@ describe("importProfileFromPdf", () => {
     expect(profile.language).toBe("es");
     expect(profile.spokenLanguages).toEqual([]);
     expect(profile.displayLanguage).toBe("es");
+    expect(profile.experiences[0]?.engagement).toBeNull();
     expect(profile.experiences[0]?.bullets.map((bullet) => bullet.text)).toEqual([
       "Mantuve APIs en TypeScript.",
     ]);

@@ -13,4 +13,4 @@ El perfil y la oferta pueden estar en idiomas distintos. Traducir el CV para ace
 
 ## Consecuencias
 - Una oferta en inglés contra un perfil en español puede marcar brechas solo porque el término no coincide palabra por palabra.
-- La traducción queda fuera del MVP.
+- La traducción del perfil, del matching y de las sugerencias sigue afuera. El PDF en el otro idioma es un documento revisado de la propuesta (ADR-031).

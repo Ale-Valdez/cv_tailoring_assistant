@@ -4,6 +4,7 @@ import type {
   Bullet,
   ContactLink,
   DateSpan,
+  Engagement,
   Experience,
   LanguageLevel,
   Profile,
@@ -14,6 +15,7 @@ import type {
 import { useState, type ReactNode } from "react";
 
 import { declaredSkill, emptyBullet, emptyEducation, emptyExperience, emptyLink, emptyProject } from "./profile-draft";
+import { TrashIcon } from "./icons";
 
 const inputClass =
   "w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm disabled:bg-neutral-100";
@@ -31,6 +33,15 @@ const PROFILE_SECTIONS = [
   { id: "habilidades", title: "Habilidades" },
   { id: "proyectos", title: "Proyectos" },
 ] as const;
+
+const ENGAGEMENTS: { value: Engagement; label: string }[] = [
+  { value: "full_time", label: "Tiempo completo" },
+  { value: "part_time", label: "Medio tiempo" },
+  { value: "contract", label: "Contrato" },
+  { value: "freelance", label: "Freelance" },
+  { value: "internship", label: "Pasantía" },
+  { value: "volunteer", label: "Voluntariado" },
+];
 
 const LANGUAGE_LEVELS: { value: LanguageLevel; label: string }[] = [
   { value: "native", label: "Nativo" },
@@ -223,7 +234,7 @@ export function ProfileEditor({
                   edit({ ...profile, contact: { ...profile.contact, photo: null } });
                 }}
               >
-                Quitar foto
+                <TrashIcon /> Quitar foto
               </button>
             ) : null}
           </div>
@@ -547,7 +558,7 @@ function SpokenLanguagesEditor({
             disabled={disabled}
             onClick={() => onChange(languages.filter((_, itemIndex) => itemIndex !== index))}
           >
-            Quitar
+            <TrashIcon />
           </button>
         </div>
       ))}
@@ -624,7 +635,7 @@ function LinksEditor({
             disabled={disabled}
             onClick={() => onChange(links.filter((_, linkIndex) => linkIndex !== index))}
           >
-            Quitar
+            <TrashIcon />
           </button>
         </div>
       ))}
@@ -667,6 +678,28 @@ function ExperienceCard({
           disabled={disabled}
           onChange={(location) => onChange({ ...experience, location: blankToNull(location) })}
         />
+        <label className="grid gap-1 text-sm">
+          <span className="font-medium">Condición</span>
+          <select
+            className={inputClass}
+            value={experience.engagement ?? ""}
+            disabled={disabled}
+            aria-label={`Condición en ${experience.organization.length > 0 ? experience.organization : "la experiencia"}`}
+            onChange={(event) =>
+              onChange({
+                ...experience,
+                engagement: event.target.value === "" ? null : (event.target.value as Engagement),
+              })
+            }
+          >
+            <option value="">Sin especificar</option>
+            {ENGAGEMENTS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <SpanFields span={experience.span} disabled={disabled} onChange={(span) => onChange({ ...experience, span })} />
       <BulletsEditor
@@ -751,7 +784,7 @@ function BulletsEditor({
             disabled={disabled}
             onClick={() => onChange(bullets.filter((item) => item.id !== bullet.id))}
           >
-            Quitar
+            <TrashIcon />
           </button>
         </div>
       ))}
@@ -801,7 +834,7 @@ function SkillsEditor({
             disabled={disabled}
             onClick={() => onChange(skills.filter((item) => item.id !== skill.id))}
           >
-            Quitar
+            <TrashIcon />
           </button>
         </div>
       ))}

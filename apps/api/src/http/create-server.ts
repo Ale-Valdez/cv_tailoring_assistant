@@ -14,6 +14,8 @@ import {
   loadProposal,
   previewProposal,
   reviewProposalSuggestion,
+  reviewProposalTranslation,
+  translateProposal,
 } from "./proposals.ts";
 
 export function createServer(services: AppServices): Express {
@@ -49,7 +51,13 @@ export function createServer(services: AppServices): Express {
   app.get("/jobs/:id/match", matchJob(services));
   app.post("/jobs/:id/proposals", generateProposal(services));
   app.get("/jobs/:id/proposal/preview", previewProposal(services));
-  app.post("/jobs/:id/proposal/export", exportProposal(services));
+  app.post("/jobs/:id/proposal/export", express.json({ limit: "1mb" }), exportProposal(services));
+  app.post("/jobs/:id/proposal/translations", express.json({ limit: "1mb" }), translateProposal(services));
+  app.post(
+    "/jobs/:id/proposal/translations/review",
+    express.json({ limit: "1mb" }),
+    reviewProposalTranslation(services),
+  );
   app.get("/jobs/:id/proposal/exports/:exportId", downloadProposalExport(services));
   app.get("/jobs/:id/proposal", loadProposal(services));
   app.get("/jobs/:id", loadJob(services));

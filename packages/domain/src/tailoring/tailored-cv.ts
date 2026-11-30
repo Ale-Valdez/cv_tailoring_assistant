@@ -5,6 +5,7 @@ import { jobPostingIdSchema, profileIdSchema, tailoredCvIdSchema } from "../ids.
 import { listBulletIds, profileSchema } from "../profile/profile.ts";
 import { parseSchema } from "../parse.ts";
 import { cvExportSchema } from "./cv-export.ts";
+import { cvTranslationSchema } from "./cv-translation.ts";
 import { matchResultSchema } from "./match-result.ts";
 import { suggestionFitProblems, suggestionSchema, type Suggestion } from "./suggestion.ts";
 
@@ -20,10 +21,11 @@ const tailoredCvObjectSchema = z.strictObject({
   snapshot: profileSchema,
   suggestions: z.array(suggestionSchema),
   matchResults: z.array(matchResultSchema),
+  translations: z.array(cvTranslationSchema),
   exports: z.array(cvExportSchema),
 });
 
-export const tailoredCvSchema = tailoredCvObjectSchema.superRefine((cv, ctx) => {
+export const tailoredCvSchema = z.preprocess(normalizeTailoredCvDocument, tailoredCvObjectSchema.superRefine((cv, ctx) => {
   if (cv.snapshot.status !== "confirmed") {
     ctx.addIssue({
       code: "custom",
@@ -59,6 +61,13 @@ export const tailoredCvSchema = tailoredCvObjectSchema.superRefine((cv, ctx) => 
       path: ["matchResults"],
     });
   }
+  if (repeatedValues(cv.translations.map((item) => item.language)).length > 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Hay más de una traducción para el mismo idioma.",
+      path: ["translations"],
+    });
+  }
   if (repeatedValues(cv.exports.map((item) => item.id)).length > 0) {
     ctx.addIssue({
       code: "custom",
@@ -91,7 +100,38 @@ export const tailoredCvSchema = tailoredCvObjectSchema.superRefine((cv, ctx) => 
       break;
     }
   }
-});
+}));
+
+function normalizeTailoredCvDocument(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return value;
+  }
+  const record = { ...(value as Record<string, unknown>) };
+  if (!Array.isArray(record.translations)) {
+    record.translations = [];
+  }
+  const snapshot = record.snapshot;
+  let fallback: "es" | "en" = "es";
+  if (typeof snapshot === "object" && snapshot !== null && !Array.isArray(snapshot)) {
+    const displayLanguage = (snapshot as Record<string, unknown>).displayLanguage;
+    if (displayLanguage === "es" || displayLanguage === "en") {
+      fallback = displayLanguage;
+    }
+  }
+  if (Array.isArray(record.exports)) {
+    record.exports = record.exports.map((item) => {
+      if (typeof item !== "object" || item === null || Array.isArray(item)) {
+        return item;
+      }
+      const stored = { ...(item as Record<string, unknown>) };
+      if (stored.language !== "es" && stored.language !== "en") {
+        stored.language = fallback;
+      }
+      return stored;
+    });
+  }
+  return record;
+}
 
 export type TailoredCv = z.infer<typeof tailoredCvSchema>;
 

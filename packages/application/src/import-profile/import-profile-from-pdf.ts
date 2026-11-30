@@ -79,6 +79,7 @@ function profileFromExtraction(extracted: ExtractedProfileContent): Profile {
       role: experience.role,
       span: experience.span,
       location: experience.location,
+      engagement: null,
       bullets: textsToBullets(experience.bullets),
     })),
     education: extracted.education.map((education) => ({

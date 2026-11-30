@@ -10,6 +10,6 @@
 - **Complejidad de LangChain/LangGraph.** Las APIs cambian rápido. Mitigación: fijar versiones y confinarlas al adaptador de IA, de modo que el dominio y la aplicación no las conozcan.
 - **Erosión de la arquitectura hexagonal.** Con el tiempo se cuela una importación de Prisma o LangChain en el núcleo. Mitigación: reglas de dependencias verificadas automáticamente en CI (ADR-016).
 - **Sobreingeniería.** La hexagonal añade capas y código de mapeo. Mitigación: puertos solo donde hay una dependencia externa real (LLM, base de datos, PDF, renderer), sin interfaces por costumbre.
-- **Next.js solo como UI con una API aparte.** Dos servidores y problemas de CORS. Mitigación: proxy con `rewrites` de Next.js hacia la API (ADR-017). El cuerpo del PDF está limitado a 10 MiB en el proxy (`experimental.proxyClientMaxBodySize`) y en Express.
-- **Ofertas en otro idioma que el CV.** Quedó resuelto con ADR-022: se informa y no se traduce. Las sugerencias de la Fase 3 siguen esa regla.
+- **Next.js solo como UI con una API aparte.** Dos servidores y problemas de CORS. Mitigación: proxy con `rewrites` de Next.js hacia la API (ADR-017). El cuerpo del PDF está limitado a 10 MiB en el proxy (`experimental.proxyClientMaxBodySize`) y en Express. La espera del proxy es de 5 minutos (`experimental.proxyTimeout`); el default de 30 segundos cortaba una llamada al modelo que la API igual terminaba.
+- **Ofertas en otro idioma que el CV.** El informe avisa y no traduce (ADR-022). El PDF en el otro idioma es una traducción revisada de la propuesta, no del perfil (ADR-031).
 - **Edición del HTML.** Un editor WYSIWYG libre puede romper el formato. Mitigación: editar datos estructurados con formularios y renderizar el HTML a partir de ellos.

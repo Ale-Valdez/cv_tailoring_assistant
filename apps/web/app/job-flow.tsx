@@ -10,6 +10,7 @@ import {
   type JobPosting,
   type PrivacyResponse,
   type ReviewSuggestionRequest,
+  type ReviewTranslationRequest,
   type TailoredCv,
 } from "@cv-tailor/contracts";
 import { useEffect, useState } from "react";
@@ -17,6 +18,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { messageFromUnknown, readApiError } from "./api-error";
+import { canPreviewLanguage } from "./export-language";
 import { analyzeLabel, matchLabel, type JobActivity } from "./job-activity";
 import { ProposalPanel } from "./proposal-panel";
 
@@ -37,6 +39,7 @@ type Ready = {
   proposalError: string | null;
   previewHtml: string | null;
   previewError: string | null;
+  exportLanguage: "es" | "en";
 };
 
 type Flow =
@@ -94,6 +97,7 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
             proposalError: null,
             previewHtml: null,
             previewError: null,
+            exportLanguage: "es",
           });
           return;
         }
@@ -103,8 +107,8 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
         const job = jobPostingSchema.parse(await current.json());
         const coverage = await loadMatch(job.id);
         const proposal = view === "review" ? await loadProposal(job.id) : null;
-        const preview =
-          proposal === null ? { previewHtml: null, previewError: null } : await readPreview(job.id);
+        const exportLanguage = proposal?.snapshot.displayLanguage ?? "es";
+        const preview = await previewFor(job.id, proposal, exportLanguage);
         if (!active) {
           return;
         }
@@ -121,6 +125,7 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
           proposalError: null,
           previewHtml: preview.previewHtml,
           previewError: preview.previewError,
+          exportLanguage,
         });
       } catch (error: unknown) {
         if (error instanceof DOMException && error.name === "AbortError") {
@@ -227,6 +232,16 @@ export function JobFlow({ view }: { view: "offer" | "review" }) {
           }}
           onDownload={(exportId) => {
             void downloadExport(flow, setFlow, exportId);
+          }}
+          exportLanguage={flow.exportLanguage}
+          onExportLanguage={(language) => {
+            void selectExportLanguage(flow, setFlow, language);
+          }}
+          onTranslate={() => {
+            void translateCv(flow, setFlow);
+          }}
+          onReviewTranslation={(body) => {
+            void reviewTranslation(flow, setFlow, body);
           }}
         />
       </section>
@@ -511,7 +526,7 @@ async function submit(flow: Ready, setFlow: (flow: Flow) => void): Promise<void>
     }
     const coverage = await loadMatch(parsed.data.id);
     const proposal = await loadProposal(parsed.data.id);
-    const preview = proposal === null ? { previewHtml: null, previewError: null } : await readPreview(parsed.data.id);
+    const preview = await previewFor(parsed.data.id, proposal, flow.exportLanguage);
     setFlow({
       ...flow,
       text,
@@ -546,7 +561,7 @@ async function propose(flow: Ready, setFlow: (flow: Flow) => void): Promise<void
       setFlow({ ...flow, activity: null, proposalError: "La respuesta de la propuesta no es válida." });
       return;
     }
-    const preview = await readPreview(flow.job.id);
+    const preview = await previewFor(flow.job.id, parsed.data, flow.exportLanguage);
     setFlow({
       ...flow,
       activity: null,
@@ -585,7 +600,7 @@ async function review(
       setFlow({ ...flow, activity: null, proposalError: "La respuesta de la revisión no es válida." });
       return;
     }
-    const preview = flow.job === null ? { previewHtml: null, previewError: null } : await readPreview(flow.job.id);
+    const preview = flow.job === null ? { previewHtml: null, previewError: null } : await previewFor(flow.job.id, parsed.data, flow.exportLanguage);
     setFlow({
       ...flow,
       activity: null,
@@ -605,7 +620,11 @@ async function exportPdf(flow: Ready, setFlow: (flow: Flow) => void): Promise<vo
   }
   setFlow({ ...flow, activity: { kind: "export" }, proposalError: null });
   try {
-    const response = await fetch(`/api/jobs/${flow.job.id}/proposal/export`, { method: "POST" });
+    const response = await fetch(`/api/jobs/${flow.job.id}/proposal/export`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ language: flow.exportLanguage }),
+    });
     if (!response.ok) {
       setFlow({ ...flow, activity: null, proposalError: await readApiError(response) });
       return;
@@ -687,9 +706,100 @@ async function loadProposal(jobId: string): Promise<TailoredCv | null> {
   return parsed.data;
 }
 
-async function readPreview(jobId: string): Promise<{ previewHtml: string | null; previewError: string | null }> {
+async function selectExportLanguage(
+  flow: Ready,
+  setFlow: (flow: Flow) => void,
+  language: "es" | "en",
+): Promise<void> {
+  if (flow.job === null || flow.proposal === null) {
+    setFlow({ ...flow, exportLanguage: language });
+    return;
+  }
+  const preview = await previewFor(flow.job.id, flow.proposal, language);
+  setFlow({
+    ...flow,
+    exportLanguage: language,
+    previewHtml: preview.previewHtml,
+    previewError: preview.previewError,
+    proposalError: null,
+  });
+}
+
+async function translateCv(flow: Ready, setFlow: (flow: Flow) => void): Promise<void> {
+  if (flow.job === null) {
+    return;
+  }
+  setFlow({ ...flow, activity: { kind: "translate" }, proposalError: null });
   try {
-    const response = await fetch(`/api/jobs/${jobId}/proposal/preview`);
+    const response = await fetch(`/api/jobs/${flow.job.id}/proposal/translations`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ language: flow.exportLanguage }),
+    });
+    if (!response.ok) {
+      setFlow({ ...flow, activity: null, proposalError: await readApiError(response) });
+      return;
+    }
+    const parsed = tailoredCvSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      setFlow({ ...flow, activity: null, proposalError: "La respuesta de la traducción no es válida." });
+      return;
+    }
+    const preview = await previewFor(flow.job.id, parsed.data, flow.exportLanguage);
+    setFlow({
+      ...flow,
+      activity: null,
+      proposal: parsed.data,
+      proposalError: null,
+      previewHtml: preview.previewHtml,
+      previewError: preview.previewError,
+    });
+  } catch (error: unknown) {
+    setFlow({ ...flow, activity: null, proposalError: messageFromUnknown(error, "No se pudo traducir el CV.") });
+  }
+}
+
+async function reviewTranslation(
+  flow: Ready,
+  setFlow: (flow: Flow) => void,
+  body: ReviewTranslationRequest,
+): Promise<void> {
+  if (flow.job === null) {
+    return;
+  }
+  setFlow({ ...flow, activity: { kind: "translation", decision: body.decision }, proposalError: null });
+  try {
+    const response = await fetch(`/api/jobs/${flow.job.id}/proposal/translations/review`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      setFlow({ ...flow, activity: null, proposalError: await readApiError(response) });
+      return;
+    }
+    const parsed = tailoredCvSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      setFlow({ ...flow, activity: null, proposalError: "La respuesta de la traducción no es válida." });
+      return;
+    }
+    const preview = await previewFor(flow.job.id, parsed.data, flow.exportLanguage);
+    setFlow({
+      ...flow,
+      activity: null,
+      proposal: parsed.data,
+      proposalError: null,
+      previewHtml: preview.previewHtml,
+      previewError: preview.previewError,
+    });
+  } catch (error: unknown) {
+    setFlow({ ...flow, activity: null, proposalError: messageFromUnknown(error, "No se pudo revisar la traducción.") });
+  }
+}
+
+async function readPreview(jobId: string, language: "es" | "en"): Promise<{ previewHtml: string | null; previewError: string | null }> {
+  try {
+    const response = await fetch(`/api/jobs/${jobId}/proposal/preview?language=${language}`);
     if (response.status === 404) {
       return { previewHtml: null, previewError: null };
     }
@@ -700,6 +810,17 @@ async function readPreview(jobId: string): Promise<{ previewHtml: string | null;
   } catch (error: unknown) {
     return { previewHtml: null, previewError: messageFromUnknown(error, "No se pudo mostrar la vista previa.") };
   }
+}
+
+async function previewFor(
+  jobId: string,
+  proposal: TailoredCv | null,
+  language: "es" | "en",
+): Promise<{ previewHtml: string | null; previewError: string | null }> {
+  if (proposal === null || !canPreviewLanguage(proposal, language)) {
+    return { previewHtml: null, previewError: null };
+  }
+  return readPreview(jobId, language);
 }
 
 async function loadMatch(jobId: string): Promise<{ match: JobMatchReport | null; notice: string | null }> {

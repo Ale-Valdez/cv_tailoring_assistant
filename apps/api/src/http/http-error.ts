@@ -20,7 +20,8 @@ export function writeHttpError(
       error.code === "extraction_failed" ||
       error.code === "analysis_failed" ||
       error.code === "proposal_failed" ||
-      error.code === "pdf_failed"
+      error.code === "pdf_failed" ||
+      error.code === "translation_failed"
     ) {
       logger.error({ err: error }, `${error.code} failed`);
     }
@@ -66,7 +67,8 @@ function statusFor(code: ApplicationErrorCode): number {
     code === "extraction_failed" ||
     code === "analysis_failed" ||
     code === "proposal_failed" ||
-    code === "pdf_failed"
+    code === "pdf_failed" ||
+    code === "translation_failed"
   ) {
     return 502;
   }
@@ -75,7 +77,8 @@ function statusFor(code: ApplicationErrorCode): number {
     code === "job_not_found" ||
     code === "proposal_not_found" ||
     code === "suggestion_not_found" ||
-    code === "export_not_found"
+    code === "export_not_found" ||
+    code === "translation_not_found"
   ) {
     return 404;
   }

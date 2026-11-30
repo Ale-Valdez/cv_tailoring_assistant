@@ -57,6 +57,12 @@ function services(overrides: Partial<AppServices> = {}): AppServices {
     reviewSuggestion: async () => {
       throw new ApplicationError("proposal_not_found", "No hay una propuesta con ese identificador.");
     },
+    translateTailoredCv: async () => {
+      throw new ApplicationError("translation_failed", "No se pudo traducir el CV.");
+    },
+    reviewTranslation: async () => {
+      throw new ApplicationError("translation_not_found", "No hay una traducción en ese idioma.");
+    },
     ...overrides,
   };
 }

@@ -23,6 +23,7 @@ export function emptyExperience(): Experience {
     role: "",
     span: emptySpan(),
     location: null,
+    engagement: null,
     bullets: [],
   };
 }

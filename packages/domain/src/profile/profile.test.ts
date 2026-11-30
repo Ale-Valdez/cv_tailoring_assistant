@@ -261,6 +261,43 @@ describe("documentos sin los campos nuevos", () => {
     expect(english.displayLanguage).toBe("en");
   });
 
+  it("completa la condición de contratación vacía y rechaza un valor fuera de la lista", () => {
+    const profile = parseProfile(
+      emptyProfile({
+        experiences: [
+          {
+            id: sampleIds.experience,
+            organization: "Acme",
+            role: "Dev",
+            span: { start: "2020-01", end: null, ongoing: true },
+            location: null,
+            bullets: [],
+          },
+        ],
+      }),
+    );
+    expect(profile.experiences[0]?.engagement).toBeNull();
+
+    const error = domainFailure(() =>
+      parseProfile(
+        emptyProfile({
+          experiences: [
+            {
+              id: sampleIds.experience,
+              organization: "Acme",
+              role: "Dev",
+              span: { start: "2020-01", end: null, ongoing: true },
+              location: null,
+              engagement: "monotributo",
+              bullets: [],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(error.code).toBe("invalid_input");
+  });
+
   it("conserva un idioma del CV elegido y rechaza una foto que no es imagen", () => {
     const profile = parseProfile(emptyProfile({ language: "es", displayLanguage: "en" }));
     expect(profile.displayLanguage).toBe("en");

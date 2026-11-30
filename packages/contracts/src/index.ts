@@ -35,6 +35,24 @@ export const reviewSuggestionRequestSchema = z.discriminatedUnion("decision", [
 
 export type ReviewSuggestionRequest = z.infer<typeof reviewSuggestionRequestSchema>;
 
+export const exportCvRequestSchema = z.object({
+  language: z.enum(["es", "en"]).optional(),
+});
+
+export type ExportCvRequest = z.infer<typeof exportCvRequestSchema>;
+
+export const reviewTranslationRequestSchema = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("accept"), language: z.enum(["es", "en"]) }),
+  z.object({
+    decision: z.literal("edit"),
+    language: z.enum(["es", "en"]),
+    key: z.string(),
+    text: z.string(),
+  }),
+]);
+
+export type ReviewTranslationRequest = z.infer<typeof reviewTranslationRequestSchema>;
+
 export { profileSchema, type ConfirmedProfile, type Profile, type ProfileStatus } from "@cv-tailor/domain";
 
 export type {
@@ -42,10 +60,15 @@ export type {
   CitedBullet,
   Contact,
   ContactLink,
+  CvLanguage,
+  CvTranslation,
+  CvTranslationField,
+  CvTranslationStatus,
   LanguageLevel,
   LanguageSkill,
   DateSpan,
   Education,
+  Engagement,
   Experience,
   JobMatchReport,
   JobPosting,
@@ -63,3 +86,10 @@ export type {
 } from "@cv-tailor/domain";
 
 export { jobMatchReportSchema, jobPostingSchema, tailoredCvSchema } from "@cv-tailor/domain";
+export {
+  profileForRender,
+  profileInLanguage,
+  translationRequired,
+  translationSourceFields,
+  translationSourceHash,
+} from "@cv-tailor/domain";

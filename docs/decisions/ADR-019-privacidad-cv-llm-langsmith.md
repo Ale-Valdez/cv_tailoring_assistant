@@ -22,3 +22,7 @@ El CV viaja a un proveedor en la nube (ADR-002, ADR-011). Con LangSmith activado
 `ImportProfileFromPdf` (ADR-020) quita emails y teléfonos del texto antes de llamar al extractor, y deja vacío el bloque de contacto del perfil importado. El nombre, la ubicación y las URLs pueden seguir en ese texto: el PDF no separa el contacto del resto, y una URL puede ser la de un proyecto.
 
 La pantalla de importación muestra el aviso antes de la primera subida. `GET /privacy` indica si LangSmith está activo, porque el navegador no ve esa variable. La aceptación queda en `localStorage` con la clave `cv-tailor.llm-consent`.
+
+## Actualización (2026-11-18)
+
+La traducción del PDF (ADR-031) envía los campos de prosa ya renderizados, sin el bloque de contacto y sin la foto. El mismo aviso de la primera llamada cubre esa salida hacia el proveedor.

@@ -16,6 +16,7 @@ export {
 } from "./analyze-job/analyze-job-posting.ts";
 export { loadJobPosting, loadLatestJobPosting, matchJobPosting } from "./analyze-job/match-job-posting.ts";
 export type { CvHtmlRenderer } from "./ports/cv-html-renderer.ts";
+export type { CvTranslator, CvTranslationDraft } from "./ports/cv-translator.ts";
 export type { FileStorage } from "./ports/file-storage.ts";
 export { MAX_CV_HTML_BYTES, type PdfGenerator } from "./ports/pdf-generator.ts";
 export type { PdfTextReader } from "./ports/pdf-text-reader.ts";
@@ -47,7 +48,14 @@ export {
 } from "./tailoring/export-tailored-cv.ts";
 export { previewTailoredCv, type PreviewTailoredCvDeps } from "./tailoring/preview-tailored-cv.ts";
 export { reviewSuggestion, type ReviewSuggestionDeps } from "./tailoring/review-suggestion.ts";
+export {
+  reviewTranslation,
+  translateTailoredCv,
+  type TranslateTailoredCvDeps,
+  type TranslationReview,
+} from "./tailoring/translate-tailored-cv.ts";
 export type { ReviewDecision } from "@cv-tailor/domain";
+export { translationSourceFields } from "@cv-tailor/domain";
 export type {
   ExtractedDateSpan,
   ExtractedEducation,

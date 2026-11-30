@@ -23,3 +23,7 @@ Se usa la opción A:
 ## Actualización (2026-11-13)
 
 `experimental.proxyClientMaxBodySize` en `apps/web` está en 10 MiB (`10 * 1024 * 1024` bytes). El default del proxy es 10 MB decimales, menor que ese tope, y un PDF válido podía caer antes de llegar a `api`. `POST /profiles/import` usa `express.raw` con el mismo `MAX_PDF_BYTES`. `POST /profiles/confirm` acepta JSON de hasta 1 MB.
+
+## Actualización (2026-11-18)
+
+`experimental.proxyTimeout` está en 5 minutos (`5 * 60 * 1000`). El default del proxy es 30 segundos. Importar, analizar, proponer y traducir llaman al modelo y pueden tardar más, con hasta tres intentos. A los 30 segundos el proxy cerraba el socket: en el log de `web` queda `Failed to proxy` con `ECONNRESET`, y la pantalla muestra un error de conexión. La API seguía. Un análisis ya guardado aparecía al recargar. El borrador de la importación no se persiste hasta confirmar, así que ese corte lo perdía.

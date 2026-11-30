@@ -1,4 +1,10 @@
-import type { JobAnalyzer, ProfileExtractor, TailoringProposer } from "@cv-tailor/application";
+import {
+  translationSourceFields,
+  type CvTranslator,
+  type JobAnalyzer,
+  type ProfileExtractor,
+  type TailoringProposer,
+} from "@cv-tailor/application";
 
 export const FIXTURE_BULLET = "Mantuve APIs en TypeScript.";
 export const FIXTURE_REWRITE = "Mantuve APIs en TypeScript para el servicio.";
@@ -65,6 +71,19 @@ export function createFixtureTailoringProposer(): TailoringProposer {
           evidence: [{ type: "bullet", bulletId: bullet.id }],
         },
       ];
+    },
+  };
+}
+
+export function createFixtureCvTranslator(): CvTranslator {
+  return {
+    async translate(input) {
+      return {
+        fields: translationSourceFields(input.profile).map((field) => ({
+          key: field.key,
+          text: field.text,
+        })),
+      };
     },
   };
 }

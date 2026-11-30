@@ -17,7 +17,7 @@ describe("rótulos de cada acción", () => {
     expect(analyzeLabel(activity)).toBe("Analizar");
     expect(matchLabel(activity)).toBe("Actualizar cobertura");
     expect(proposeLabel(activity, true)).toBe("Actualizar propuesta");
-    expect(downloadLabel(activity, "export-1", 1)).toBe("Descargar versión 1");
+    expect(downloadLabel(activity, "export-1", 1, "es")).toBe("Descargar versión 1 · Español");
   });
 
   it("nombra la revisión de esa sugerencia", () => {
@@ -31,8 +31,8 @@ describe("rótulos de cada acción", () => {
   it("nombra la descarga de esa versión", () => {
     const activity = { kind: "download", exportId: "export-2" } as const;
 
-    expect(downloadLabel(activity, "export-2", 2)).toBe("Descargando…");
-    expect(downloadLabel(activity, "export-1", 1)).toBe("Descargar versión 1");
+    expect(downloadLabel(activity, "export-2", 2, "en")).toBe("Descargando…");
+    expect(downloadLabel(activity, "export-1", 1, "en")).toBe("Descargar versión 1 · English");
   });
 
   it("distingue proponer de actualizar", () => {

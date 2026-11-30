@@ -1,4 +1,4 @@
-import { createJobAnalyzer, createProfileExtractor, createTailoringProposer } from "@cv-tailor/adapter-ai";
+import { createCvTranslator, createJobAnalyzer, createProfileExtractor, createTailoringProposer } from "@cv-tailor/adapter-ai";
 import { createCvHtmlRenderer } from "@cv-tailor/adapter-cv-template";
 import { createPdfGenerator } from "@cv-tailor/adapter-pdf-renderer";
 import { createUnpdfTextReader } from "@cv-tailor/adapter-pdf-reader";
@@ -21,8 +21,11 @@ import {
   matchJobPosting,
   previewTailoredCv,
   reviewSuggestion,
+  reviewTranslation,
   storeConfirmedProfile,
+  translateTailoredCv,
   type ReviewDecision,
+  type TranslationReview,
 } from "@cv-tailor/application";
 
 import type { RuntimeConfig } from "./config.ts";
@@ -30,6 +33,7 @@ import {
   createFixtureJobAnalyzer,
   createFixtureProfileExtractor,
   createFixtureTailoringProposer,
+  createFixtureCvTranslator,
 } from "./fixture-adapters.ts";
 
 export function compose(input: RuntimeConfig) {
@@ -68,12 +72,23 @@ export function compose(input: RuntimeConfig) {
     matchJobPosting: (id: string) => matchJobPosting({ profiles, jobPostings: jobs }, id),
     generateTailoringProposal: (id: string) => generateTailoringProposal(proposalDeps, id),
     loadTailoringProposal: (id: string) => loadTailoringProposal(proposalDeps, id),
-    previewTailoredCv: (id: string) =>
-      previewTailoredCv({ ...proposalDeps, htmlRenderer: createCvHtmlRenderer() }, id),
-    exportTailoredCv: (id: string) => exportTailoredCv(exportDeps, id),
+    previewTailoredCv: (id: string, language?: "es" | "en") =>
+      previewTailoredCv({ ...proposalDeps, htmlRenderer: createCvHtmlRenderer() }, id, language),
+    exportTailoredCv: (id: string, language?: "es" | "en") => exportTailoredCv(exportDeps, id, language),
     loadTailoredCvExport: (id: string, exportId: string) => loadTailoredCvExport(exportDeps, id, exportId),
     reviewSuggestion: (tailoredCvId: string, suggestionId: string, decision: ReviewDecision) =>
       reviewSuggestion({ jobPostings: jobs, tailoredCvs }, tailoredCvId, suggestionId, decision),
+    translateTailoredCv: (id: string, language: "es" | "en") =>
+      translateTailoredCv(
+        {
+          ...proposalDeps,
+          translator: input.fixtures ? createFixtureCvTranslator() : createCvTranslator(input.model),
+        },
+        id,
+        language,
+      ),
+    reviewTranslation: (id: string, review: TranslationReview) =>
+      reviewTranslation({ profiles, tailoredCvs }, id, review),
   };
 }
 

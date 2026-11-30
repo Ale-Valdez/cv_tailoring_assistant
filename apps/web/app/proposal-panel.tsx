@@ -1,10 +1,17 @@
 "use client";
 
-import type { ReviewSuggestionRequest, Suggestion, TailoredCv } from "@cv-tailor/contracts";
+import type {
+  CvLanguage,
+  ReviewSuggestionRequest,
+  ReviewTranslationRequest,
+  Suggestion,
+  TailoredCv,
+} from "@cv-tailor/contracts";
 import { useState } from "react";
 
 import { bulletOrderBlockLabel } from "./bullet-order-label";
-import { downloadLabel, exportLabel, proposeLabel, reviewLabel, type JobActivity } from "./job-activity";
+import { languageName, translationView } from "./export-language";
+import { downloadLabel, exportLabel, proposeLabel, reviewLabel, translateLabel, translationReviewLabel, type JobActivity } from "./job-activity";
 
 const STATUS = {
   pending: "Pendiente",
@@ -31,6 +38,10 @@ export function ProposalPanel({
   onReview,
   onExport,
   onDownload,
+  exportLanguage,
+  onExportLanguage,
+  onTranslate,
+  onReviewTranslation,
 }: {
   proposal: TailoredCv | null;
   previewHtml: string | null;
@@ -42,6 +53,10 @@ export function ProposalPanel({
   onReview: (suggestionId: string, body: ReviewSuggestionRequest) => void;
   onExport: () => void;
   onDownload: (exportId: string) => void;
+  exportLanguage: CvLanguage;
+  onExportLanguage: (language: CvLanguage) => void;
+  onTranslate: () => void;
+  onReviewTranslation: (body: ReviewTranslationRequest) => void;
 }) {
   return (
     <section className="grid gap-6 rounded-lg border border-neutral-200 bg-white p-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)]">
@@ -61,7 +76,16 @@ export function ProposalPanel({
         </p>
       ) : null}
       {proposal !== null ? (
-        <ExportBox proposal={proposal} activity={activity} onExport={onExport} onDownload={onDownload} />
+        <ExportBox
+          proposal={proposal}
+          activity={activity}
+          exportLanguage={exportLanguage}
+          onExportLanguage={onExportLanguage}
+          onTranslate={onTranslate}
+          onReviewTranslation={onReviewTranslation}
+          onExport={onExport}
+          onDownload={onDownload}
+        />
       ) : null}
       {canPropose ? (
         <button
@@ -92,7 +116,13 @@ export function ProposalPanel({
         </ul>
       ) : null}
       </div>
-      {proposal !== null ? <CvPreview html={previewHtml} error={previewError} /> : null}
+      {proposal !== null ? (
+        <CvPreview
+          html={previewHtml}
+          error={previewError}
+          note={previewNote(proposal, exportLanguage)}
+        />
+      ) : null}
     </section>
   );
 }
@@ -100,26 +130,80 @@ export function ProposalPanel({
 function ExportBox({
   proposal,
   activity,
+  exportLanguage,
+  onExportLanguage,
+  onTranslate,
+  onReviewTranslation,
   onExport,
   onDownload,
 }: {
   proposal: TailoredCv;
   activity: JobActivity | null;
+  exportLanguage: CvLanguage;
+  onExportLanguage: (language: CvLanguage) => void;
+  onTranslate: () => void;
+  onReviewTranslation: (body: ReviewTranslationRequest) => void;
   onExport: () => void;
   onDownload: (exportId: string) => void;
 }) {
   const versions = [...proposal.exports].sort((left, right) => left.version - right.version);
+  const view = translationView(proposal, exportLanguage);
+  const canExport = view.kind === "ready" || view.kind === "accepted";
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       {proposal.status === "final" ? (
-        <button
-          type="button"
-          className="w-fit rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          disabled={activity !== null}
-          onClick={onExport}
-        >
-          {exportLabel(activity)}
-        </button>
+        <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Idioma del PDF">
+            {(["es", "en"] as const).map((language) => (
+              <button
+                key={language}
+                type="button"
+                aria-pressed={exportLanguage === language}
+                className={`rounded-md border px-3 py-1.5 text-sm disabled:opacity-50 ${
+                  exportLanguage === language
+                    ? "border-neutral-900 bg-neutral-900 text-white"
+                    : "border-neutral-300 bg-white text-neutral-800"
+                }`}
+                disabled={activity !== null}
+                onClick={() => onExportLanguage(language)}
+              >
+                {language === "en" ? "English" : "Español"}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm leading-6 text-neutral-600">
+            El PDF sale en {languageName(exportLanguage)}. El perfil y las sugerencias quedan en el idioma en que se
+            escribieron.
+          </p>
+          {canExport ? (
+            <button
+              type="button"
+              className="w-fit rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              disabled={activity !== null}
+              onClick={onExport}
+            >
+              {exportLabel(activity)}
+            </button>
+          ) : view.kind === "pending" ? (
+            <TranslationReview translation={view.translation} activity={activity} onReview={onReviewTranslation} onTranslate={onTranslate} />
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-neutral-700">
+                {view.kind === "stale"
+                  ? "La traducción quedó desactualizada. Generala de nuevo para exportar en este idioma."
+                  : `Hace falta una traducción aceptada para exportar en ${languageName(exportLanguage)}.`}
+              </p>
+              <button
+                type="button"
+                className="w-fit rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                disabled={activity !== null}
+                onClick={onTranslate}
+              >
+                {translateLabel(activity, exportLanguage, view.kind === "stale")}
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <p className="text-sm text-neutral-600">
           Se exporta cuando no queda ninguna sugerencia pendiente. Rechazar también alcanza: queda el texto original.
@@ -135,7 +219,7 @@ function ExportBox({
                 disabled={activity !== null}
                 onClick={() => onDownload(item.id)}
               >
-                {downloadLabel(activity, item.id, item.version)}
+                {downloadLabel(activity, item.id, item.version, item.language)}
               </button>
             </li>
           ))}
@@ -145,13 +229,131 @@ function ExportBox({
   );
 }
 
-function CvPreview({ html, error }: { html: string | null; error: string | null }) {
+function TranslationReview({
+  translation,
+  activity,
+  onReview,
+  onTranslate,
+}: {
+  translation: TailoredCv["translations"][number];
+  activity: JobActivity | null;
+  onReview: (body: ReviewTranslationRequest) => void;
+  onTranslate: () => void;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(translation.fields.map((field) => [field.key, field.text])),
+  );
+  const dirty = translation.fields.some((field) => (drafts[field.key] ?? "").trim() !== field.text);
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm leading-6 text-neutral-700">
+        Revisá cada frase junto al original. Guardá una edición antes de aceptar. Aceptar habilita el PDF en este
+        idioma.
+      </p>
+      <ul className="flex flex-col gap-3">
+        {translation.fields.map((field) => {
+          const value = drafts[field.key] ?? field.text;
+          const edited = value.trim() !== field.text;
+          return (
+            <li key={field.key} className="rounded-lg border border-neutral-200 p-3">
+              <p className="text-xs font-medium text-neutral-500">{fieldLabel(field.key)}</p>
+              <p className="mt-2 text-xs font-medium text-neutral-500">Original</p>
+              <p className="whitespace-pre-wrap text-sm text-neutral-800">{field.source}</p>
+              <label className="mt-2 grid gap-1 text-sm">
+                <span className="text-xs font-medium text-neutral-500">Traducción</span>
+                <textarea
+                  className="min-h-20 w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
+                  value={value}
+                  disabled={activity !== null}
+                  onChange={(event) => setDrafts({ ...drafts, [field.key]: event.target.value })}
+                />
+              </label>
+              {edited ? (
+                <button
+                  type="button"
+                  className="mt-2 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm disabled:opacity-50"
+                  disabled={activity !== null || value.trim().length === 0}
+                  onClick={() =>
+                    onReview({
+                      decision: "edit",
+                      language: translation.language,
+                      key: field.key,
+                      text: value,
+                    })
+                  }
+                >
+                  {translationReviewLabel(activity, "edit")}
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="w-fit rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          disabled={activity !== null || dirty}
+          onClick={() => onReview({ decision: "accept", language: translation.language })}
+        >
+          {translationReviewLabel(activity, "accept")}
+        </button>
+        <button
+          type="button"
+          className="w-fit rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm disabled:opacity-50"
+          disabled={activity !== null}
+          onClick={onTranslate}
+        >
+          {translateLabel(activity, translation.language, true)}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function fieldLabel(key: string): string {
+  if (key === "summary") {
+    return "Resumen";
+  }
+  if (key.startsWith("role:")) {
+    return "Rol";
+  }
+  if (key.startsWith("bullet:")) {
+    return "Bullet";
+  }
+  if (key.startsWith("title:")) {
+    return "Título";
+  }
+  if (key.startsWith("skill:")) {
+    return "Habilidad";
+  }
+  if (key.startsWith("description:")) {
+    return "Descripción";
+  }
+  return "Texto";
+}
+
+function previewNote(proposal: TailoredCv, language: CvLanguage): string | null {
+  const view = translationView(proposal, language);
+  if (view.kind === "ready" || view.kind === "accepted") {
+    return null;
+  }
+  if (view.kind === "pending") {
+    return "La vista previa en este idioma aparece cuando aceptás la traducción.";
+  }
+  if (view.kind === "stale") {
+    return "La traducción quedó desactualizada. Generala de nuevo para ver el PDF en este idioma.";
+  }
+  return "Traducí el CV para ver el PDF en este idioma.";
+}
+
+function CvPreview({ html, error, note }: { html: string | null; error: string | null; note: string | null }) {
   return (
     <aside className="flex flex-col gap-2 lg:sticky lg:top-20 lg:self-start">
       <h2 className="text-lg font-semibold">Vista previa</h2>
       <p className="text-sm leading-6 text-neutral-700">
-        Es el mismo HTML que después se exporta. Se actualiza al aceptar, guardar una edición o rechazar. El texto del
-        campo entra cuando lo guardás.
+        Es el mismo HTML que después se exporta, en el idioma elegido. Se actualiza al aceptar, guardar una edición o
+        rechazar. El texto del campo entra cuando lo guardás.
       </p>
       {error ? (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
@@ -165,9 +367,11 @@ function CvPreview({ html, error }: { html: string | null; error: string | null 
           srcDoc={html}
           className="h-[720px] w-full rounded-md border border-neutral-200 bg-white"
         />
-      ) : error === null ? (
+      ) : note !== null ? (
+        <p className="text-sm text-neutral-700">{note}</p>
+      ) : (
         <p className="text-sm text-neutral-600">Cargando la vista previa…</p>
-      ) : null}
+      )}
     </aside>
   );
 }

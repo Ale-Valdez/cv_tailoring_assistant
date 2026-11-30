@@ -8,6 +8,7 @@ import { blankToNull } from "../text.ts";
 import { contactSchema } from "./contact.ts";
 import { educationSchema } from "./education.ts";
 import { experienceSchema } from "./experience.ts";
+import { cvLanguageSchema } from "./cv-language.ts";
 import { languageSkillSchema } from "./language-skill.ts";
 import { projectSchema } from "./project.ts";
 import { skillEntrySchema } from "./skill.ts";
@@ -23,7 +24,7 @@ const profileObjectSchema = z.strictObject({
   summary: blankToNull,
   language: z.string().trim(),
   spokenLanguages: z.array(languageSkillSchema),
-  displayLanguage: z.enum(["es", "en"]),
+  displayLanguage: cvLanguageSchema,
   experiences: z.array(experienceSchema),
   education: z.array(educationSchema),
   skills: z.array(skillEntrySchema),
@@ -174,6 +175,18 @@ function normalizeProfileDocument(value: unknown): unknown {
       contact.photo = null;
     }
     record.contact = contact;
+  }
+  if (Array.isArray(record.experiences)) {
+    record.experiences = record.experiences.map((item) => {
+      if (typeof item !== "object" || item === null || Array.isArray(item)) {
+        return item;
+      }
+      const experience = { ...(item as Record<string, unknown>) };
+      if (experience.engagement === undefined || experience.engagement === "") {
+        experience.engagement = null;
+      }
+      return experience;
+    });
   }
   return record;
 }

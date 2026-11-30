@@ -23,11 +23,11 @@ Para frenar Compose: Ctrl+C en la terminal de `pnpm compose`.
 
 En Perfil, la primera vez, antes de elegir el PDF, la pantalla explica que el texto se envía a OpenAI. De ese texto se quitan emails y teléfonos. El nombre, la ubicación y los enlaces pueden seguir. El bloque de contacto queda vacío y lo completás vos. El aviso también dice si LangSmith está apagado o activo. **Entiendo, continuar** guarda esa aceptación en el navegador (`cv-tailor.llm-consent`). Para volver a verla, borrala en los datos del sitio y recargá sin un perfil guardado.
 
-**Importar** pide un PDF con texto seleccionable, de hasta 10 MiB. Un archivo vacío, que no es PDF, más grande o sin texto seleccionable se rechaza en la pantalla, con el motivo.
+**Importar** pide un PDF con texto seleccionable, de hasta 10 MiB. Un archivo vacío, que no es PDF, más grande o sin texto seleccionable se rechaza en la pantalla, con el motivo. Importar, analizar, proponer y traducir pueden tardar más de un minuto: la pantalla espera hasta cinco. Si se recarga antes, el borrador de la importación se pierde; un análisis que la API ya guardó vuelve a aparecer.
 
 Después corregí el borrador. Para poder confirmar hacen falta el nombre, el idioma del texto (una etiqueta corta, por ejemplo `es`) y, en cada bloque que hayas dejado, lo mínimo: organización y rol en cada experiencia, institución y título en cada formación, y nombre en cada proyecto. Una habilidad repetida no se confirma. El origen de una habilidad es «Extraída del CV» o «Declarada por vos».
 
-El idioma del CV elige los rótulos y los meses del PDF (`Español` o `English`) y no traduce el texto. Los idiomas hablados son opcionales: cada fila tiene el nombre y el nivel (nativo, A1…C2). Español nativo e inglés B1 son dos filas. No salen del PDF importado. La foto de perfil también es opcional, circular en el PDF, en JPEG, PNG o WebP y de hasta 1 MiB. Teléfono, email, ubicación y enlaces se imprimen con un icono; el de un enlace (LinkedIn, Instagram, WhatsApp y otros) sale de la URL.
+El idioma del CV elige los rótulos y los meses del PDF (`Español` o `English`) y no traduce el texto. Los idiomas hablados son opcionales: cada fila tiene el nombre y el nivel (nativo, A1…C2). Español nativo e inglés B1 son dos filas. No salen del PDF importado. En cada experiencia, Condición también es opcional: tiempo completo, medio tiempo, contrato, freelance, pasantía o voluntariado. «Sin especificar» no se imprime. Tampoco sale del PDF importado. La foto de perfil también es opcional, circular en el PDF, en JPEG, PNG o WebP y de hasta 1 MiB. Teléfono, email, enlaces y ubicación se imprimen en una sola línea, en ese orden y separados por « · », sin iconos. Cada enlace imprime la URL, sin el rótulo.
 
 **Confirmar perfil** lo guarda. El aviso pasa a «Perfil confirmado y guardado.». Al recargar, vuelve ese perfil. Lo que no confirmaste se pierde al recargar. **Importar otro PDF** avisa que se pierde la corrección todavía no confirmada; el perfil ya guardado sigue hasta que confirmes el nuevo. El PDF original no se guarda.
 
@@ -55,13 +55,15 @@ Cada sugerencia muestra el antes, el después, el motivo y la evidencia. Un orde
 - Editar el campo y **Guardar edición**. Si el texto nuevo no se sostiene, no se guarda y el aviso lo dice.
 - **Rechazar**. Queda el texto original.
 
-La vista previa, a la derecha, es el mismo HTML que después se exporta. Se actualiza al aceptar, guardar o rechazar. Lo que todavía está en el campo entra cuando lo guardás. Una sugerencia pendiente o rechazada deja el texto original en esa vista.
+La vista previa, a la derecha, es el mismo HTML que después se exporta. Se actualiza al aceptar, guardar o rechazar. Lo que todavía está en el campo entra cuando lo guardás. Una sugerencia pendiente o rechazada deja el texto original en esa vista. El contacto va en una sola línea de texto, sin iconos: teléfono, email, la URL de cada enlace y la ubicación. El rótulo del enlace no se imprime. Experiencia y formación salen de la más reciente a la más vieja: un puesto o un estudio en curso va primero, y uno sin fechas queda al final. En Perfil siguen en el orden en que los cargaste. Si elegiste una condición, se lee en la fecha del puesto: en español «Tiempo completo» y en inglés «Full-time», y el resto de la lista igual.
 
 Mientras una de estas acciones corre, su botón dice en qué está («Analizando…», «Exportando…», «Guardando…», y el resto igual). Los demás quedan deshabilitados con su rótulo habitual.
 
 ## 5. Exportar el PDF
 
-**Exportar PDF** queda arriba de las sugerencias cuando cada una fue aceptada, editada o rechazada. Cada exportación suma una versión y la descarga. Debajo quedan **Descargar versión 1**, **Descargar versión 2**, y las que sigan. Esos PDF quedan en el volumen `files` de Compose.
+Cuando la propuesta está en `final`, arriba se elige **Español** o **English**. **Exportar PDF** baja el documento en ese idioma y suma una versión. Debajo queda **Descargar versión 1 · Español**, **Descargar versión 2 · English**, y las que sigan. El archivo lleva el idioma y la versión. Esos PDF quedan en el volumen `files` de Compose.
+
+Si el texto del CV ya está en el idioma elegido, no hay otra llamada al modelo: cambian los rótulos, los meses y el nombre del nivel. Si el texto está en el otro, primero va **Traducir al inglés** o **Traducir al español**. Cada frase se ve junto al original. Se puede corregir una línea y **Guardar edición**. **Aceptar traducción** habilita la vista previa y el PDF en ese idioma. Una cifra nueva, o una tecnología que el campo no tenía, no se guarda. Si después cambiara el cuerpo ya aceptado, esa traducción queda vieja y hay que generarla de nuevo. El perfil, el matching y las sugerencias siguen en el idioma original.
 
 Si el navegador no llega al servidor, el aviso es «No hay conexión con el servidor.». Si la respuesta no trae el error de la API, es «No se pudo completar la operación.». Si la API manda su mensaje (por ejemplo «No se pudo generar el PDF.»), se muestra ese. El formulario se conserva.
 

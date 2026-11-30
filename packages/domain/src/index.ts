@@ -1,4 +1,10 @@
-export { dateSpanSchema, yearMonthSchema, type DateSpan } from "./date-span.ts";
+export {
+  compareDateSpansByRecency,
+  dateSpanSchema,
+  sortByRecency,
+  yearMonthSchema,
+  type DateSpan,
+} from "./date-span.ts";
 export { DomainError, domainErrorCodes, type DomainErrorCode } from "./errors.ts";
 export {
   bulletIdSchema,
@@ -59,12 +65,20 @@ export {
 export { bulletSchema, type Bullet } from "./profile/bullet.ts";
 export { contactLinkSchema, contactSchema, type Contact, type ContactLink } from "./profile/contact.ts";
 export {
+  cvLanguageName,
+  cvLanguageSchema,
+  translationRequired,
+  writtenCvLanguage,
+  type CvLanguage,
+} from "./profile/cv-language.ts";
+export {
   languageLevelSchema,
   languageSkillSchema,
   type LanguageLevel,
   type LanguageSkill,
 } from "./profile/language-skill.ts";
 export { educationSchema, type Education } from "./profile/education.ts";
+export { engagementSchema, type Engagement } from "./profile/engagement.ts";
 export { experienceSchema, type Experience } from "./profile/experience.ts";
 export {
   confirmProfile,
@@ -81,6 +95,21 @@ export {
 export { projectSchema, type Project } from "./profile/project.ts";
 export { skillEntrySchema, skillSourceSchema, type SkillEntry, type SkillSource } from "./profile/skill.ts";
 export { profileForRender } from "./tailoring/apply-suggestions.ts";
+export {
+  checkTranslation,
+  cvTranslationFieldSchema,
+  cvTranslationSchema,
+  cvTranslationStatusSchema,
+  dictionaryTermsIn,
+  profileInLanguage,
+  translationSourceFields,
+  translationSourceHash,
+  type CvTranslation,
+  type CvTranslationField,
+  type CvTranslationStatus,
+  type TranslationCheck,
+  type TranslationSourceField,
+} from "./tailoring/cv-translation.ts";
 export { cvExportSchema, parseCvExport, type CvExport } from "./tailoring/cv-export.ts";
 export { checkFabrication, type FabricationDraft } from "./tailoring/fabrication-guard.ts";
 export { matchResultSchema, matchStatusSchema, parseMatchResult, type MatchResult, type MatchStatus } from "./tailoring/match-result.ts";

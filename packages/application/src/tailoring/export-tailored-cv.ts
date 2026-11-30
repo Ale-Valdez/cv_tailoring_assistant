@@ -4,6 +4,8 @@ import {
   exportIdSchema,
   parseTailoredCv,
   profileForRender,
+  profileInLanguage,
+  type CvLanguage,
   type TailoredCv,
 } from "@cv-tailor/domain";
 
@@ -30,7 +32,11 @@ export interface TailoredCvPdf {
   filename: string;
 }
 
-export async function exportTailoredCv(deps: ExportTailoredCvDeps, jobPostingId: string): Promise<TailoredCv> {
+export async function exportTailoredCv(
+  deps: ExportTailoredCvDeps,
+  jobPostingId: string,
+  language?: CvLanguage,
+): Promise<TailoredCv> {
   const cv = await loadTailoringProposal(deps, jobPostingId);
   if (cv === null) {
     throw new ApplicationError("proposal_not_found", PROPOSAL_NOT_FOUND);
@@ -43,11 +49,15 @@ export async function exportTailoredCv(deps: ExportTailoredCvDeps, jobPostingId:
   }
 
   let html: string;
+  let target: CvLanguage;
   try {
-    html = deps.htmlRenderer.render(profileForRender(cv));
+    const rendered = profileForRender(cv);
+    target = language ?? rendered.displayLanguage;
+    html = deps.htmlRenderer.render(profileInLanguage(rendered, target, cv.translations));
   } catch (error) {
     if (error instanceof DomainError) {
-      throw new ApplicationError("invalid_tailored_cv", error.message, error);
+      const code = error.code === "invalid_input" ? "export_not_ready" : "invalid_tailored_cv";
+      throw new ApplicationError(code, error.message, error);
     }
     throw error;
   }
@@ -58,6 +68,7 @@ export async function exportTailoredCv(deps: ExportTailoredCvDeps, jobPostingId:
     id: createExportId(),
     createdAt,
     version,
+    language: target,
     storageKey: `exports/${cv.id}/${version}.pdf`,
   };
   let updated: TailoredCv;
@@ -93,11 +104,11 @@ export async function loadTailoredCvExport(
   if (bytes === null) {
     throw new ApplicationError("export_not_found", EXPORT_NOT_FOUND);
   }
-  return { bytes, filename: pdfFilename(cv.snapshot.contact.name, stored.version) };
+  return { bytes, filename: pdfFilename(cv.snapshot.contact.name, stored.version, stored.language) };
 }
 
-function pdfFilename(name: string, version: number): string {
+function pdfFilename(name: string, version: number, language: CvLanguage): string {
   const clean = name.replace(/[\r\n"/\\]/g, " ").replace(/\s+/g, " ").trim();
   const base = clean.length > 0 ? clean : "cv";
-  return `${base}-v${version}.pdf`;
+  return `${base}-${language}-v${version}.pdf`;
 }

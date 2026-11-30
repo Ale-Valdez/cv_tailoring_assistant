@@ -17,11 +17,11 @@ No rehacerlo en estas fases.
 - `proposeTailoringGraph` reformula el resumen, reescribe un bullet, reordena las habilidades que ya existen o reordena los bullets de un empleo o de un proyecto (Fase 6.2). El fabrication guard descarta un término, una cifra, una empresa o una fecha que el perfil no respalda. Cada sugerencia se acepta, edita o rechaza por separado.
 - El contacto ya tiene `links`. La plantilla imprime nombre, teléfono, email, enlaces y ubicación. El nombre sale completo, en mayúsculas. Un encabezado «ALEJANDRO» es el `contact.name` guardado. Si el nombre tiene una sola palabra, el editor lo avisa y la confirmación sigue (Fase 5.1). Si el texto de la oferta pide un enlace a GitHub o a un portfolio y `links` está vacío, `linksNotice` lo dice (Fase 5.2); la pantalla de la oferta lo muestra junto al aviso de idioma (Fase 5.3).
 - `skill_order` ya puede adelantar habilidades existentes. Desde la Fase 6.1, `bullet_order` puede reordenar los bullets de un empleo o de un proyecto, sin reescribirlos. Desde la Fase 6.2 el prompt puede proponerlo: una lista completa por bloque, con los mismos textos.
-- El perfil guarda idiomas hablados y `displayLanguage`. La plantilla imprime esa sección, los iconos de contacto y la foto opcional. Al analizar una oferta nueva, el informe anterior no queda en pantalla.
+- El perfil guarda idiomas hablados y `displayLanguage`. La plantilla imprime esa sección y la foto opcional. El contacto sale en una sola línea de texto, sin iconos ni columnas (ADR-026). Al analizar una oferta nueva, el informe anterior no queda en pantalla.
 
 ## Qué queda fuera
 
-Traducir el texto del CV, sea al idioma de la oferta o al idioma elegido para mostrarlo (ADR-022). Escribir TypeScript, SOLID, testing o un ORM porque se infieren de Angular, de Django o de otro stack (ADR-018). Agrupar habilidades en categorías (ADR-026). Reescribir una cifra como «casi 5 años». Inventar dominio fintech o SaaS B2B. Presentar un porcentaje como probabilidad de pasar un ATS. Sumar embeddings. Esos cambios piden un ADR que reemplace ADR-018, ADR-022 o ADR-026.
+Traducir el perfil, el matching o las sugerencias (ADR-022). Escribir TypeScript, SOLID, testing o un ORM porque se infieren de Angular, de Django o de otro stack (ADR-018). Agrupar habilidades en categorías (ADR-026). Reescribir una cifra como «casi 5 años». Inventar dominio fintech o SaaS B2B. Presentar un porcentaje como probabilidad de pasar un ATS. Sumar embeddings. Esos cambios piden un ADR que reemplace ADR-018, ADR-022 o ADR-026. El PDF en español o en inglés, con el cuerpo traducido y revisado, quedó en ADR-031 y no reemplaza el perfil.
 
 La modalidad del puesto (medio tiempo, freelance) sigue afuera: `Experience` no guarda ese dato. Los idiomas hablados y la foto opcional entran en la Fase 0, con campos nuevos y una actualización de ADR-026.
 
@@ -65,16 +65,11 @@ La plantilla usa ese campo para los rótulos de sección, los meses y los nombre
 
 En el editor, la etiqueta actual pasa a llamarse idioma del texto, y el control nuevo, idioma del CV.
 
-### Iconos de contacto
+### Contacto en una línea
 
-El contacto ya guarda teléfono, email, ubicación y enlaces (`label` + `url`). La plantilla los imprime como texto, en una grilla de dos columnas.
+El contacto ya guarda teléfono, email, ubicación y enlaces (`label` + `url`). La plantilla los imprime en una sola línea de texto, en ese orden y separados por « · », sin iconos y sin columnas. Un enlace muestra la URL sin el protocolo. El rótulo guardado en el perfil no se imprime. El editor no elige un icono.
 
-Cada dato visible lleva un SVG propio, embebido en el HTML. El renderer no descarga una fuente de iconos. Teléfono, email y ubicación tienen icono fijo. En un enlace, el icono sale del host:
-
-- LinkedIn, GitHub, Instagram, WhatsApp (`wa.me`, `api.whatsapp.com`), Telegram, X, Facebook, YouTube.
-- Cualquier otra URL usa un icono genérico de enlace.
-
-El texto del dato sigue al lado del icono, para que un ATS lea el teléfono, el email y la URL. El editor no pide elegir el icono.
+Esta fase había sumado un SVG por dato y una grilla de dos columnas. El 2026-11-19 se quitaron: el material de filtros ATS marca iconos y columnas como motivo de rechazo del encabezado (ADR-026).
 
 ### Foto de perfil opcional
 
@@ -106,7 +101,7 @@ La foto y los idiomas no son objetivo de una sugerencia. `profileForRender` los 
 
 - Se puede cargar español nativo e inglés B1, y el PDF los muestra con el nivel en palabras.
 - Con idioma del CV en inglés, los rótulos y los meses salen en inglés y los bullets siguen en el idioma del texto.
-- Teléfono, email, ubicación y un enlace de LinkedIn, Instagram o WhatsApp muestran su icono y el texto.
+- Teléfono, email, ubicación y los enlaces salen en una sola línea de texto, sin iconos ni columnas.
 - Sin foto, el encabezado no reserva un hueco. Con foto, se ve circular y no aparece en el JSON que viaja al modelo.
 - Al analizar una oferta nueva, el informe de la oferta anterior desaparece mientras dura la espera, y reaparece si la llamada falla.
 

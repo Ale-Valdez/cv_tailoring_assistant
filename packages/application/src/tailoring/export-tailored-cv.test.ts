@@ -2,6 +2,9 @@ import {
   confirmProfile,
   parseProfile,
   parseTailoredCv,
+  profileForRender,
+  translationSourceFields,
+  translationSourceHash,
   type ConfirmedProfile,
   type TailoredCv,
 } from "@cv-tailor/domain";
@@ -131,11 +134,12 @@ describe("exportTailoredCv", () => {
     expect(exported.exports).toHaveLength(1);
     expect(exported.exports[0]).toMatchObject({
       version: 1,
+      language: "es",
       createdAt: "2026-11-13T20:00:00.000Z",
       storageKey: `exports/${tailoredCvId}/1.pdf`,
     });
     expect(box.rendered).toEqual(["Mantuve APIs en TypeScript para el servicio."]);
-    expect(file.filename).toBe("Ada Lovelace-v1.pdf");
+    expect(file.filename).toBe("Ada Lovelace-es-v1.pdf");
     expect(file.bytes).toEqual(pdf);
   });
 
@@ -148,7 +152,7 @@ describe("exportTailoredCv", () => {
     expect(second.exports.map((item) => item.version)).toEqual([1, 2]);
     expect(box.files.size).toBe(2);
     const again = await loadTailoredCvExport(box.deps, jobId, first.exports[0]?.id ?? "");
-    expect(again.filename).toBe("Ada Lovelace-v1.pdf");
+    expect(again.filename).toBe("Ada Lovelace-es-v1.pdf");
   });
 
   it("exporta un rechazo con el texto original y no llama al renderer si queda algo pendiente", async () => {
@@ -160,6 +164,39 @@ describe("exportTailoredCv", () => {
     await expect(exportTailoredCv(pending.deps, jobId)).rejects.toMatchObject({ code: "export_not_ready" });
     expect(pending.pdfCalls()).toBe(0);
     expect(pending.files.size).toBe(0);
+  });
+
+  it("exporta en inglés solo con la traducción aceptada", async () => {
+    const ready = cv("accepted");
+    const box = harness(ready);
+    await expect(exportTailoredCv(box.deps, jobId, "en")).rejects.toMatchObject({
+      code: "export_not_ready",
+    });
+    expect(box.pdfCalls()).toBe(0);
+
+    const rendered = profileForRender(ready);
+    const source = translationSourceFields(rendered);
+    const translated = parseTailoredCv({
+      ...ready,
+      translations: [
+        {
+          language: "en",
+          status: "accepted",
+          sourceHash: translationSourceHash(source),
+          fields: source.map((field) => ({
+            key: field.key,
+            source: field.text,
+            text: field.key.startsWith("bullet:") ? "Maintained TypeScript APIs for the service." : field.text,
+          })),
+        },
+      ],
+    });
+    const english = harness(translated);
+    const exported = await exportTailoredCv(english.deps, jobId, "en");
+    expect(exported.exports[0]?.language).toBe("en");
+    expect(english.rendered).toEqual(["Maintained TypeScript APIs for the service."]);
+    const file = await loadTailoredCvExport(english.deps, jobId, exported.exports[0]?.id ?? "");
+    expect(file.filename).toBe("Ada Lovelace-en-v1.pdf");
   });
 
   it("no exporta un borrador sin sugerencias ni una versión que no existe", async () => {
